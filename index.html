@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Andaaza: the 1-minute daily eye test</title>
+<meta name="claude:search" content="Andaaza is a one-minute daily eye test game with five quick rounds that change every day, like pouring chai, cutting barfi, matching haldi colour and drawing a round roti. You get a score out of 500 and can challenge friends on WhatsApp.">
+<meta name="description" content="Pour chai, cut barfi, draw a gol roti. Five quick rounds, one puzzle a day. How good is your andaaza? Challenge your friends.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Andaaza: how good is your eye?">
+<meta property="og:description" content="Pour chai, cut barfi, draw a gol roti. 1 minute. Beat my score!">
+<meta property="og:image" content="https://jc230903.github.io/andaaza/og.png">
+<meta property="og:url" content="https://jc230903.github.io/andaaza/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fbf1dc">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root{--paper:#fbf1dc;--card:#fffaee;--ink:#3a2418;--soft:#7a5c47;--chai:#b9733b;--sun:#f2a91f;--rani:#c92f62;--leaf:#2f7d52}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.4 "Trebuchet MS",ui-rounded,system-ui,sans-serif}
+body{background-image:radial-gradient(rgba(122,92,71,.13) 1px,transparent 1.3px);background-size:13px 13px}
+#app{height:100%;height:100dvh;overflow-y:auto;overscroll-behavior:none}
+main{max-width:430px;margin:0 auto;padding:12px 16px calc(16px + env(safe-area-inset-bottom));min-height:100%;display:flex;flex-direction:column;gap:10px;text-align:center}
+h1,h2,.big{font-family:Georgia,"Times New Roman",serif}
+h1{font-size:46px;line-height:1;letter-spacing:-1px;font-style:italic;text-shadow:3px 3px 0 var(--sun)}
+h2{font-size:21px;line-height:1.25}
+.hi{color:var(--rani);font-weight:bold}
+.soft{color:var(--soft);font-size:14px}
+.card{background:var(--card);border:2.5px solid var(--ink);border-radius:18px 14px 20px 12px/13px 19px 12px 18px;box-shadow:4px 5px 0 rgba(58,36,24,.18);padding:12px}
+button,.btn{font-family:inherit;font-weight:bold;font-size:18px;line-height:1.2;color:var(--ink);background:var(--sun);border:2.5px solid var(--ink);border-radius:15px 18px 14px 19px/18px 14px 19px 15px;box-shadow:3px 4px 0 var(--ink);padding:13px 16px;width:100%;min-height:50px;cursor:pointer;text-decoration:none;display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active,.btn:active,button.down{transform:translate(2px,3px);box-shadow:1px 1px 0 var(--ink)}
+button.plain{background:var(--card)}
+button:disabled{opacity:.45}
+.wa{background:var(--leaf);color:#fff}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.dots{display:flex;gap:7px;justify-content:center}
+.dots i{width:26px;height:9px;border:2px solid var(--ink);border-radius:6px;background:var(--card)}
+.dots i.done{background:var(--leaf)}.dots i.now{background:var(--sun)}
+canvas{display:block;margin:0 auto;width:min(100%,calc(100dvh - 290px));min-width:250px;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#play canvas{background:var(--card);border:2.5px solid var(--ink);border-radius:22px 16px 24px 15px;box-shadow:4px 5px 0 rgba(58,36,24,.18)}
+#hero{width:100%;max-width:340px;min-width:0;aspect-ratio:36/22}
+#controls{display:flex;flex-direction:column;gap:9px;touch-action:none}
+#play>*,#play canvas{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#play input{user-select:text;-webkit-user-select:text}
+#msg{min-height:24px;font-weight:bold}
+#play canvas.wide{aspect-ratio:36/22;width:min(100%,calc((100dvh - 440px)*1.636));min-width:240px}
+.slide{display:flex;align-items:center;gap:8px;text-align:left;font-weight:bold;font-size:14px}
+.slide span{width:52px;flex:none}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:44px;padding:0;border:0;background:transparent;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:22px;border:2.5px solid var(--ink);border-radius:12px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:38px;margin-top:-10px;border:3px solid var(--ink);border-radius:50%;background:#fff;box-shadow:2px 3px 0 var(--ink)}
+input[type=range]::-moz-range-track{height:17px;border:2.5px solid var(--ink);border-radius:12px;background:var(--track)}
+input[type=range]::-moz-range-thumb{width:32px;height:32px;border:3px solid var(--ink);border-radius:50%;background:#fff}
+.verdict{font-weight:normal;font-style:italic;font-size:15px;color:var(--soft);animation:pop .35s .5s both}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.verdict{animation:none}}
+#play canvas.revealed{width:min(100%,calc(100dvh - 350px))}
+#card{display:block;width:240px;margin:0 auto;border:2.5px solid var(--ink);border-radius:12px;box-shadow:4px 5px 0 rgba(58,36,24,.18);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+.pts{font:italic bold 30px Georgia,serif;color:var(--rani)}
+.num{display:flex;gap:8px;align-items:stretch}
+.num button{width:64px;flex:none;font-size:26px}
+input{font-family:inherit;font-weight:bold;font-size:22px;width:100%;min-width:0;text-align:center;border:2.5px solid var(--ink);border-radius:13px;background:#fff;color:var(--ink);padding:9px}
+textarea{width:100%;height:110px;font:14px monospace;padding:8px;border:2px solid var(--ink);border-radius:10px}
+.total{font:italic bold 66px/1 Georgia,serif}
+.total small{font-size:24px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;text-align:left}
+td{padding:5px 2px;border-bottom:1.5px dashed rgba(58,36,24,.3);vertical-align:middle}
+td:last-child{text-align:right;font-weight:bold;font-size:19px;white-space:nowrap}
+td b{display:block}td span{font-size:13px;color:var(--soft)}
+.sq{display:inline-block;width:13px;height:13px;border:2px solid var(--ink);border-radius:3px;margin-left:7px}
+footer{margin-top:auto;padding-top:10px;font-size:12.5px;color:var(--soft)}
+footer a{color:var(--rani)}
+.banner{background:#ffe3a3}
+</style>
+</head>
+<body>
+<div id="app"><main id="main"></main></div>
+<script>
+'use strict';
+const CONFIG = { upiId: '', analyticsUrl: '' };
+
+/* ---------- pure logic: dates, random, scoring ---------- */
+const IST = 19800000, DAY = 86400000;
+const istDate = (t = Date.now()) => new Date(t + IST).toISOString().slice(0, 10);
+function seeded(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// Full marks inside `free`, then a smooth fall-off.
+const curve = (err, free, scale) => Math.max(0, Math.min(100, Math.round(100 * Math.exp(-Math.pow(Math.max(0, err - free) / scale, 1.2)))));
+const SCORE = {
+  chai: (got, want) => got >= 1 ? 0 : curve(Math.abs(got - want), 0.01, 0.068),   // fraction of glass height
+  barfi: (got, want) => curve(Math.abs(got - want), 0.005, 0.045),                // fraction of bar length
+  laddoo: (got, want) => curve(Math.abs(got - want) / want, 0.02, 0.18),          // relative count error
+  cooker: (got, want) => curve(Math.abs(got - want), 0.08, 0.58),                 // seconds
+  puri: (dist, radius) => curve(dist / radius, 0.015, 0.095),                     // distance / puri radius
+  haldi: (got, want) => curve(colourDist(got, want), 2, 11.5),                      // OKLab distance x100, [h,s,l]
+  rangoli: dist => curve(dist, 3, 30),                                            // pixels on a 360 board
+  roti: pts => { const a = analyseRoti(pts); return a.ok ? a.score : 0; }
+};
+function hslRgb([h, s, l]) {
+  s /= 100; l /= 100;
+  const f = n => { const k = (n + h / 30) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [f(0), f(8), f(4)];
+}
+function oklab(hsl) {
+  const [r, g, b] = hslRgb(hsl).map(v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4));
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), q = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * m - .0040720468 * q, 1.9779984951 * l - 2.428592205 * m + .4505937099 * q, .0259040371 * l + .7827717662 * m - .808675766 * q];
+}
+function colourDist(a, b) { const x = oklab(a), y = oklab(b); return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); }
+
+/* ---------- gol roti: score one freehand stroke ([[x,y],...]) ---------- */
+function resample(pts, n) {   // equal arc steps, so drawing speed does not matter
+  const d = [0];
+  for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const len = d[d.length - 1], out = [];
+  for (let k = 0, i = 1; k < n; k++) {
+    const t = len * k / (n - 1);
+    while (i < pts.length - 1 && d[i] < t) i++;
+    const f = (t - d[i - 1]) / (d[i] - d[i - 1] || 1);
+    out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]);
+  }
+  return out;
+}
+function analyseRoti(raw, minSize = 100) {
+  const small = { ok: false, why: 'Bahut chhoti! Draw a bigger roti.' };
+  if (!Array.isArray(raw) || raw.length < 8) return small;
+  const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
+  if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < minSize) return small;
+  const q = resample(raw, 128), N = q.length;
+  let mx = 0, my = 0;
+  q.forEach(p => { mx += p[0] / N; my += p[1] / N; });
+  let uu = 0, vv = 0, uv = 0, uz = 0, vz = 0;
+  for (const p of q) { const u = p[0] - mx, v = p[1] - my, z = u * u + v * v; uu += u * u; vv += v * v; uv += u * v; uz += u * z; vz += v * z; }
+  const root = Math.hypot(uu - vv, 2 * uv), aspect = Math.sqrt((uu + vv + root) / Math.max(1e-9, uu + vv - root));
+  const line_ = { ok: false, why: 'Yeh toh seedhi line hai. Make it round.' };
+  if (aspect > 5) return line_;
+  const det = 2 * (uu * vv - uv * uv), cx = mx + (uz * vv - vz * uv) / det, cy = my + (vz * uu - uz * uv) / det;   // best-fit circle centre
+  const rs = q.map(p => Math.hypot(p[0] - cx, p[1] - cy)), R = rs.reduce((a, r) => a + r / N, 0);
+  if (!(R > 0)) return line_;
+  const rms = Math.sqrt(rs.reduce((a, r) => a + (r / R - 1) ** 2 / N, 0));
+  let sweep = 0, len = 0;
+  for (let i = 1; i < N; i++) {
+    let d = Math.atan2(q[i][1] - cy, q[i][0] - cx) - Math.atan2(q[i - 1][1] - cy, q[i - 1][0] - cx);
+    if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+    sweep += d; len += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
+  }
+  sweep = Math.abs(sweep);
+  const ratio = len / (2 * Math.PI * R), missing = Math.max(0, 2 * Math.PI - sweep - .1), extra = Math.max(0, sweep - 2 * Math.PI - .6);
+  const score = Math.round(curve(rms, .01, .07) * Math.exp(-Math.pow(missing / 1.2, 1.3) - extra / 1.5 - Math.max(0, ratio - 1.1) / .5));
+  const wave = k => {   // how strongly the edge has k bumps (3 = triangle, 4 = square)
+    let a = 0, b = 0;
+    q.forEach((p, i) => { const t = k * Math.atan2(p[1] - cy, p[0] - cx); a += (rs[i] / R - 1) * Math.cos(t); b += (rs[i] / R - 1) * Math.sin(t); });
+    return 2 * Math.hypot(a, b) / N;
+  };
+  const w2 = wave(2), w3 = wave(3), w4 = wave(4);
+  const name = ratio > 1.6 || extra > 2 ? 'Maggi roti' : missing > 1 ? 'Aadha chaand roti' : score >= 93 ? 'Chaand si gol roti' : aspect > 1.7 ? 'Lauki roti'
+    : w3 > .06 && w3 >= w4 && w3 > w2 ? 'Samosa roti' : w4 > .05 && w4 > w2 ? 'Chaukor paratha' : aspect > 1.12 ? 'Anda roti'
+    : score >= 75 ? 'Lagbhag gol roti' : rms > .08 ? 'India ka naksha' : 'Aloo roti';
+  const keep = resample(raw, 80).map(p => [Math.round((p[0] - cx) / R * 100), Math.round((p[1] - cy) / R * 100)]).flat();
+  return { ok: true, score, name, cx, cy, R, keep };
+}
+// a stored outline (flat x,y list, radius 100) is untrusted; returns points or null
+function rotiPoints(a) {
+  if (!Array.isArray(a) || a.length < 16 || a.length > 400 || a.length % 2 || !a.every(v => typeof v === 'number' && Math.abs(v) <= 400)) return null;
+  const out = [];
+  for (let i = 0; i < a.length; i += 2) out.push([a[i], a[i + 1]]);
+  return out;
+}
+const TITLES = [[450, 'Andaaza Ustad', 'Kya nazar hai! Halwai bhi salute karega.'], [375, 'Pakki Nazar', 'Bahut sahi. Very sharp eye.'],
+  [300, 'Badhiya Andaaza', 'Solid. Thoda aur, and you are ustad.'], [200, 'Chalta Hai', 'Not bad at all. Kal phir try karo.'],
+  [0, 'Warm-up Ho Gaya', 'Chai pi lo, then try again tomorrow.']];
+const titleFor = s => TITLES.find(t => s >= t[0]);
+
+// Halwai-aunty verdicts: [90+, 65+, 35+, below] with three each
+const VERDICTS = {
+  chai: [['Arre wah! Shaadi mein chai tum hi banaoge.', 'Ek boond idhar na udhar. Aunty impressed.', 'Itna perfect? Tapri khol lo, beta.'],
+    ['Bahut badhiya. Bas ek chusky ka farak.', 'Mehmaan khush, aunty bhi khush.', 'Accha pour hai. Thoda sa aur dhyaan.'],
+    ['Chalega beta, biscuit dubone layak hai.', 'Aadhi chai, aadha andaaza. Ho jayega.', 'Koi baat nahi, adrak zyada daal dena.'],
+    ['Arre beta, chai thi, abhishek nahi.', 'Glass ko bhi samajh nahi aaya. Phir se kal!', 'Pehli chai sabki aisi hi banti hai.']],
+  barfi: [['Kya cut hai! Halwai tumhe job de dega.', 'Scale bhi sharma gaya, beta.', 'Itna seedha hissa? Ghar mein jhagda hi khatam.'],
+    ['Bas ek pista idhar-udhar. Shabash.', 'Bhai-behen dono maan jayenge.', 'Accha kaata. Diwali duty pakki.'],
+    ['Bada tukda kisko? Sochna padega.', 'Thoda tedha hisaab, par barfi meethi hai.', 'Aunty bolein: chalo, adjust kar lenge.'],
+    ['Yeh hissa dekh ke chhoti behen royegi.', 'Koi na, tooti barfi bhi utni hi meethi.', 'Beta, knife dheere. Barfi bhaagti nahi.']],
+  laddoo: [['Ginti ki ustad! Shagun ka hisaab tumhe denge.', 'Nazar hai ya calculator, beta?', 'Ek nazar, poori thaali. Kamaal!'],
+    ['Lagbhag sahi. Ek-do toh chalta hai.', 'Halwai bole: pakka customer ho.', 'Badhiya ginti, thali safe haathon mein.'],
+    ['Kuch laddoo nazar se bach gaye.', 'Dhyaan laddoo pe tha ya khaane pe?', 'Andaaza theek-thaak. Ek kha ke dobara socho.'],
+    ['Beta, aadhe laddoo kisne khaye?', 'Ginti chhodo, laddoo khao. Kal dekhenge.', 'Thaali dekh ke aankhen chamak gayi, hai na?']],
+  cooker: [['Seeti se pehle pakad liya. Wah!', 'Andar ghadi fit hai kya, beta?', 'Dal perfect, timing perfect.'],
+    ['Bas aadhi seeti ka farak. Accha hai.', 'Rasoi mein bharosa kar sakte hain.', 'Timing acchi. Chawal bach gaye.'],
+    ['Dal thodi kacchi ya thodi gali. Chalega.', 'Ginti mein phone dekh liya tha kya?', 'Ek-do second toh mummy bhi miss karti hai.'],
+    ['Cooker bola: main toh kab ka ho gaya!', 'Aaj khichdi banegi, koi tension nahi.', 'Beta, seeti ginte ginte so gaye?']],
+  puri: [['Bilkul beech! Puri bhi phool gayi khushi se.', 'Kya nishana hai, beta!', 'Seedha centre. Halwai ka salaam.'],
+    ['Lagbhag beech mein. Shabash.', 'Bas ek til bhar door. Accha hai.', 'Puri khush, aunty khush.'],
+    ['Beech yahin kahin tha... almost!', 'Thoda side ho gaya, aloo sabzi se chhupa do.', 'Nazar theek hai, ungli phisal gayi.'],
+    ['Beta, woh puri ka kinara tha.', 'Centre dhoondte reh gaye. Kal pakka!', 'Koi baat nahi, puri gol hai, ghoom ke aa jayega.']],
+  haldi: [['Rang-rez ho kya, beta? Ekdum same.', 'Aunty ki saree matching ab tum karoge.', 'Aankh mein colour printer hai!'],
+    ['Bahut kareeb. Bas ek chutki ka farak.', 'Accha rang pakda, shabash.', 'Holi ki shopping tumhare zimme.'],
+    ['Rang milta-julta hai... door ke rishtedaar jaisa.', 'Thoda haldi kam, thoda andaaza zyada.', 'Chalega, andhere mein pata nahi chalega.'],
+    ['Beta, yeh toh doosra hi masala hai.', 'Haldi maangi thi, holi khel di.', 'Chashma saaf karke phir aana.']],
+  rangoli: [['Aaina bhi itna sahi nahi hota!', 'Rangoli competition pakka tumhara.', 'Kya symmetry hai, beta!'],
+    ['Bas ek daana idhar. Sundar.', 'Padosan jal jayegi. Accha hai.', 'Haath saaf hai, dhyaan bhi.'],
+    ['Rangoli thodi tedhi, par pyaari.', 'Mehmaan notice nahi karenge. Shayad.', 'Ulta socho, phir seedha rakho.'],
+    ['Beta, aaina doosri taraf tha.', 'Yeh rangoli nahi, abstract art hai.', 'Koi na, billi aake mita degi.']],
+  roti: [['Gol! Itni gol ki Mummy ro padi khushi se.', 'Rishta pakka. Aisi roti kaun banata hai!', 'Compass se banayi kya, beta?'],
+    ['Phool jayegi yeh roti. Shabash.', 'Mummy bolein: haan, chalegi.', 'Kaafi gol. Ghee lagao aur serve karo.'],
+    ['Swaad same hai, shape pe mat jao.', 'Aunty puchengi: yeh kis desh ka naksha hai?', 'Practice karo, belan bura nahi maanega.'],
+    ['Beta, yeh roti hai ya koi aafat?', 'Isko tod ke churma bana do.', 'Gas pe rakhne se pehle hi haar maan li.']]
+};
+const verdict = (kind, score, seed) => VERDICTS[kind][score >= 90 ? 0 : score >= 65 ? 1 : score >= 35 ? 2 : 3][Math.floor(seeded(seed + kind + score)() * 3)];
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease = p => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+
+const POOL = ['chai', 'barfi', 'laddoo', 'cooker', 'puri', 'haldi', 'rangoli'];
+const LEGACY = POOL.slice(0, 5);   // results saved before rounds rotated carry no round kind
+const NAMES = { chai: 'Chai pour', barfi: 'Barfi cut', laddoo: 'Laddoo count', cooker: 'Cooker timer', puri: 'Puri centre', haldi: 'Haldi match', rangoli: 'Rangoli mirror', roti: 'Gol roti' };
+const SPICES = [['Haldi', 43, 92, 50], ['Laal mirch', 8, 78, 44], ['Dhaniya', 88, 34, 40], ['Kesar', 24, 94, 52], ['Mehendi', 68, 52, 32], ['Gulal', 336, 78, 58],
+  ['Jamun', 282, 44, 32], ['Elaichi', 80, 34, 62], ['Dalchini', 20, 58, 32], ['Neel', 222, 68, 46], ['Aam', 36, 96, 58], ['Peacock paint', 184, 72, 36]];
+function rangoliAt(r) {   // a tilted mirror line and a dot; both dot and image stay on the board
+  for (;;) {
+    const ang = [90, 90, 0, 45, 135, 68, 112][Math.floor(r() * 7)] * Math.PI / 180;
+    const x = 40 + r() * 280, y = 40 + r() * 280, nx = -Math.sin(ang), ny = Math.cos(ang), d = (x - 180) * nx + (y - 180) * ny;
+    const mx = x - 2 * d * nx, my = y - 2 * d * ny;
+    if (Math.abs(d) > 45 && mx > 40 && mx < 320 && my > 40 && my < 320) return { ang, x, y, mx, my };
+  }
+}
+function puzzle(seed) {
+  const R = k => seeded(seed + ':' + k);
+  const pick = (r, a) => a[Math.floor(r() * a.length)];
+  const c = R('chai'), b = R('barfi'), l = R('laddoo'), k = R('cooker'), p = R('puri');
+  const chai = pick(c, [[1/2, 'exactly half'], [2/3, 'two thirds'], [1/3, 'one third'], [3/4, 'three quarters'], [1/4, 'one quarter']]);
+  const frac = pick(b, [[1,3],[2,5],[3,5],[1,4],[2,3],[3,4],[3,8],[5,8],[4,5],[1,5]]);
+  const rad = 62 + p() * 48;
+  const order = R('set'), bag = POOL.slice(), set = [];
+  while (set.length < 4) set.push(bag.splice(Math.floor(order() * bag.length), 1)[0]);
+  set.push('roti');
+  const h = R('haldi'), sp = pick(h, SPICES);
+  return {
+    set,
+    haldi: { spice: sp[0], want: [Math.round(sp[1] + h() * 16 - 8 + 360) % 360, Math.round(sp[2] + h() * 14 - 7), Math.round(sp[3] + h() * 14 - 7)] },
+    rangoli: rangoliAt(R('rangoli')),
+    roti: {},
+    chai: { want: chai[0], label: chai[1], top: 180 + c() * 40, bottom: 108 + c() * 45, rate: 0.30 + c() * 0.1 },
+    barfi: { want: frac[0] / frac[1], label: frac.join('/'), width: 250 + b() * 70, offset: b(), seed: seed + ':bits' },
+    laddoo: { want: 15 + Math.floor(l() * 31), seed: seed + ':plate' },
+    cooker: { want: (50 + 5 * Math.floor(k() * 11)) / 10 },
+    puri: { radius: rad, x: rad + 16 + p() * (328 - 2 * rad), y: rad + 16 + p() * (328 - 2 * rad), seed: seed + ':skin' }
+  };
+}
+function laddooSpots(seed, n) {
+  for (let size = 17; size > 6; size -= 0.5) {
+    const r = seeded(seed + size), spots = [];
+    for (let tries = 0; spots.length < n && tries < 6000; tries++) {
+      const a = r() * 2 * Math.PI, d = Math.sqrt(r()) * (148 - size);
+      const x = 180 + Math.cos(a) * d, y = 180 + Math.sin(a) * d;
+      if (spots.every(s => Math.hypot(s.x - x, s.y - y) > 2 * size + 1.5)) spots.push({ x, y, r: size });
+    }
+    if (spots.length === n) return spots;
+  }
+  return [];
+}
+
+/* ---------- storage that never throws ---------- */
+const mem = {};
+const store = {
+  get(k) { try { const v = k in mem ? mem[k] : localStorage.getItem('andaaza:' + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+  set(k, v) { const s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem('andaaza:' + k, s); } catch (e) {} }
+};
+function loadDay(date) {
+  const d = store.get('d:' + date);
+  const ok = d && Array.isArray(d.r) && d.r.length <= 5 && d.r.every(x => x && Number.isInteger(x.s) && x.s >= 0 && x.s <= 100 && typeof x.n === 'string' && (x.k === undefined || Object.keys(NAMES).includes(x.k)));
+  if (!ok) return { r: [] };
+  // a pour or timer that was started and never scored (reload, closed tab) cannot be retried
+  if (d.live === d.r.length && d.r.length < 5) { d.r.push({ s: 0, n: 'Left mid-round', k: setFor(date, d)[d.r.length] }); delete d.live; store.set('d:' + date, d); }
+  return d;
+}
+const setFor = (date, d) => d.r.length && !d.r[0].k ? LEGACY : puzzle(date).set;
+const kindAt = (rounds, i) => rounds[i].k || LEGACY[i];
+function streak() {
+  const s = store.get('streak');
+  return s && (s.last === istDate() || s.last === istDate(Date.now() - DAY)) ? s.n | 0 : 0;
+}
+function bumpStreak(date) {
+  if (date !== istDate()) return;
+  const s = store.get('streak');
+  if (s && s.last === date) return;
+  store.set('streak', { last: date, n: s && s.last === istDate(Date.now() - DAY) ? (s.n | 0) + 1 : 1 });
+}
+
+/* ---------- challenge link (untrusted input) ---------- */
+const cleanName = s => String(s).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 16).replace(/[\ud800-\udbff]$/, '');
+function parseChallenge(hash) {
+  const m = /^#c=(\d{4}-\d{2}-\d{2})\.(\d{1,3})(?:\.([^]{0,200}))?$/.exec(hash);
+  if (!m) return null;
+  const t = Date.parse(m[1] + 'T00:00:00Z');
+  if (!t || new Date(t).toISOString().slice(0, 10) !== m[1] || m[1] > istDate() || m[1] < '2025-01-01' || +m[2] > 500) return null;
+  let name = '';
+  try { name = cleanName(decodeURIComponent(m[3] || '')); } catch (e) { return null; }
+  return { date: m[1], score: +m[2], name };
+}
+
+/* ---------- drawing ---------- */
+const INK = '#3a2418';
+function rough(g, pts, fill, seed = 1, w = 2.5) {   // closed, slightly wobbly outline
+  const r = seeded('w' + seed);
+  g.beginPath();
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    if (!i) g.moveTo(p[0], p[1]);
+    g.quadraticCurveTo((p[0] + q[0]) / 2 + (r() - .5) * 3, (p[1] + q[1]) / 2 + (r() - .5) * 3, q[0], q[1]);
+  });
+  g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  g.strokeStyle = INK; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke();
+}
+function oval(g, x, y, rx, ry, fill, stroke = INK, w = 2.5) {
+  g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.stroke(); }
+}
+function line(g, x1, y1, x2, y2, color = INK, w = 2.5, dash = []) {
+  g.setLineDash(dash); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2);
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); g.setLineDash([]);
+}
+function text(g, s, x, y, size = 16, color = INK, align = 'center') {
+  g.font = `bold ${size}px "Trebuchet MS",sans-serif`; g.textAlign = align; g.textBaseline = 'middle';
+  g.lineWidth = 4; g.strokeStyle = '#fffaee'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = color; g.fillText(s, x, y);
+}
+function glass(g, cx, baseY, h, top, bottom, level, stream) {
+  const half = f => (bottom + (top - bottom) * f) / 2;
+  oval(g, cx, baseY + 8, half(0) * 1.15, 9, 'rgba(58,36,24,.14)', null);
+  if (stream) { line(g, cx, 8, cx, baseY - h * level, '#b9733b', 9); }
+  if (level > 0) {
+    const y = baseY - h * level;
+    g.beginPath(); g.moveTo(cx - half(0), baseY); g.lineTo(cx - half(level), y); g.lineTo(cx + half(level), y); g.lineTo(cx + half(0), baseY); g.closePath();
+    g.fillStyle = '#c98a52'; g.fill();
+    oval(g, cx, y, half(level), 5, '#e0ad76', null);
+  }
+  // fluted sides
+  for (const k of [-.62, -.22, .22, .62]) line(g, cx + half(0) * k, baseY - 6, cx + half(.55) * k, baseY - h * .55, 'rgba(255,255,255,.6)', 4);
+  g.beginPath(); g.moveTo(cx - half(1), baseY - h); g.lineTo(cx - half(0), baseY - 4); g.quadraticCurveTo(cx - half(0), baseY, cx - half(0) + 8, baseY);
+  g.lineTo(cx + half(0) - 8, baseY); g.quadraticCurveTo(cx + half(0), baseY, cx + half(0), baseY - 4); g.lineTo(cx + half(1), baseY - h);
+  g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
+  oval(g, cx, baseY - h, half(1), 7, null);
+}
+function laddoo(g, x, y, r) {
+  oval(g, x + 1.5, y + 2.5, r, r, 'rgba(58,36,24,.18)', null);
+  oval(g, x, y, r, r, '#f4a51c', INK, 1.6);
+  const q = seeded('l' + Math.round(x) + ',' + Math.round(y));
+  for (let i = 0; i < 9; i++) { const a = q() * 7, d = q() * r * .75; oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r * .09, r * .09, i % 3 ? '#ffd05a' : '#d67c0c', null); }
+  oval(g, x - r * .3, y - r * .35, r * .2, r * .13, 'rgba(255,255,255,.55)', null);
+}
+function plate(g) {
+  oval(g, 180, 184, 168, 168, 'rgba(58,36,24,.15)', null);
+  oval(g, 180, 180, 168, 168, '#d9dde0');
+  oval(g, 180, 180, 153, 153, '#eef0f1', '#8d969c', 2);
+}
+function cooker(g, cx, cy, s, t = 0, active = false) {
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  oval(g, 0, 82, 120, 12, 'rgba(58,36,24,.15)', null);
+  rough(g, [[62, -22], [150, -34], [153, -12], [66, 2]], '#3a2418', 3);              // handle
+  rough(g, [[-80, -30], [80, -30], [76, 62], [58, 80], [-58, 80], [-76, 62]], '#c9ced2', 4, 3);
+  rough(g, [[-112, -22], [-80, -26], [-80, -6], [-110, -4]], '#3a2418', 5);
+  rough(g, [[-86, -44], [86, -44], [90, -28], [-90, -28]], '#e3e7ea', 6, 3);
+  oval(g, 0, -46, 46, 10, '#e3e7ea');
+  const j = active ? Math.sin(t / 37) * 1.5 : 0;                                    // whistle weight jitters, no steady beat
+  rough(g, [[-13 + j, -72], [13 + j, -72], [10, -52], [-10, -52]], '#c92f62', 7);
+  line(g, -52, -2, -52, 46, '#fff', 8);
+  if (active) for (let i = 0; i < 7; i++) {
+    const q = seeded('s' + i), life = (t / (600 + q() * 900) + q()) % 1;
+    g.globalAlpha = 1 - life;
+    oval(g, (q() - .5) * 90 * life + j, -80 - life * 70, 5 + life * 13, 5 + life * 11, '#fff', '#7a5c47', 1.5);
+    g.globalAlpha = 1;
+  }
+  g.restore();
+}
+function puri(g, P) {
+  const { x, y, radius: R } = P, q = seeded(P.seed), pts = [];
+  // ripples of order 6 and 9 leave the true centre unchanged
+  for (let i = 0; i < 72; i++) { const a = i / 72 * 2 * Math.PI, rr = R * (1 + .008 * Math.sin(6 * a) + .005 * Math.cos(9 * a)); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+  oval(g, x + 4, y + 6, R, R, 'rgba(58,36,24,.16)', null);
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+  g.fillStyle = '#eab052'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke();
+  for (let i = 0; i < 26; i++) {       // random toasted spots, not a guide to the centre
+    const a = q() * 7, d = Math.sqrt(q()) * R * .82, s = 2 + q() * R * .09;
+    oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d, s, s * .75, ['#d38a32', '#f4c66b', '#c5782a'][i % 3], null);
+  }
+}
+
+function burst(g, t) {   // petals for a 90+ round, t from 0 to 1
+  const q = seeded('burst');
+  g.save(); g.globalAlpha = 1 - t * t;
+  for (let i = 0; i < 28; i++) {
+    const a = q() * 7, d = (60 + q() * 120) * ease(t);
+    oval(g, 180 + Math.cos(a) * d, 170 + Math.sin(a) * d + 50 * t * t, 7, 4, ['#f2a91f', '#c92f62', '#2f7d52', '#ffd05a'][i % 4], null);
+  }
+  g.restore();
+}
+
+function outline(g, pts, x, y, k, w = 3, fill = '#f1d199') {   // the player's own roti
+  const edge = new Path2D();
+  pts.forEach((p, i) => i ? edge.lineTo(x + p[0] * k, y + p[1] * k) : edge.moveTo(x + p[0] * k, y + p[1] * k)); edge.closePath();
+  g.fillStyle = fill; g.fill(edge);
+  g.save(); g.clip(edge);
+  const q = seeded('tava');
+  for (let i = 0; i < 22; i++) { const a = q() * 7, d = Math.sqrt(q()) * 85 * k, s = (3 + q() * 8) * k; oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d, s, s * .7, ['#c98a3f', '#a8682c', '#e2b36a'][i % 3], null); }
+  g.restore();
+  g.strokeStyle = INK; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke(edge);
+}
+const hsl = c => `hsl(${c[0]},${c[1]}%,${c[2]}%)`;
+function bowl(g, x, y, r, colour) {
+  oval(g, x + 3, y + 5, r, r, 'rgba(58,36,24,.16)', null);
+  oval(g, x, y, r, r, '#d9dde0', INK, Math.max(2.5, r * .03));
+  oval(g, x, y, r * .82, r * .82, colour, INK, 2);
+  const q = seeded('powder');
+  for (let i = 0; i < 40; i++) { const a = q() * 7, d = Math.sqrt(q()) * r * .7; oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r * .022, r * .022, i % 2 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.1)', null); }
+}
+function flower(g, x, y, r, colour) {
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; oval(g, x + Math.cos(a) * r, y + Math.sin(a) * r, r * .72, r * .72, colour, INK, 1.5); }
+  oval(g, x, y, r * .65, r * .65, '#ffd05a', INK, 1.5);
+}
+function rangoli(g, P) {   // floor, mirror line and the dot to be mirrored
+  oval(g, 180, 180, 168, 168, '#f7e3c4', 'rgba(122,92,71,.35)', 2);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * Math.PI; oval(g, 180 + Math.cos(a) * 168, 180 + Math.sin(a) * 168, 4, 4, '#c92f62', null); }
+  const dx = Math.cos(P.ang) * 176, dy = Math.sin(P.ang) * 176;
+  line(g, 180 - dx, 180 - dy, 180 + dx, 180 + dy, '#2f7d52', 5, [13, 8]);
+  flower(g, P.x, P.y, 11, '#c92f62');
+}
+
+/* ---------- result card ---------- */
+const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
+function mini(g, kind, P, a) {   // one attempt, drawn in a 360x360 space
+  if (kind === 'puri') {
+    if (!Array.isArray(a) || num(a[0], -9, 9) === null || num(a[1], -9, 9) === null) return false;
+    puri(g, { radius: 140, x: 180, y: 180, seed: P.seed });
+    line(g, 160, 180, 200, 180, '#c92f62', 8); line(g, 180, 160, 180, 200, '#c92f62', 8);
+    oval(g, 180 + num(a[0], -1.15, 1.15) * 140, 180 + num(a[1], -1.15, 1.15) * 140, 16, 16, INK, '#fff', 5);
+    return true;
+  }
+  if (kind === 'roti') {
+    const pts = rotiPoints(a);
+    if (!pts) return false;
+    outline(g, pts, 180, 180, 1.25, 8);
+    return true;
+  }
+  if (kind === 'haldi') {
+    if (!Array.isArray(a) || a.length !== 3 || a.some(v => num(v, 0, 360) === null)) return false;
+    bowl(g, 105, 180, 95, hsl(P.want)); bowl(g, 260, 180, 95, hsl(a.map(v => num(v, 0, 360))));
+    text(g, 'asked', 105, 310, 38); text(g, 'mine', 260, 310, 38);
+    return true;
+  }
+  if (kind === 'rangoli') {
+    if (!Array.isArray(a) || num(a[0], 0, 360) === null || num(a[1], 0, 360) === null) return false;
+    rangoli(g, P); oval(g, P.mx, P.my, 17, 17, null, '#c92f62', 6); flower(g, num(a[0], 0, 360), num(a[1], 0, 360), 13, '#f2a91f');
+    return true;
+  }
+  const v = num(a, 0, 999);
+  if (v === null) return false;
+  if (kind === 'chai') {
+    glass(g, 180, 330, 300, P.top * 1.1, P.bottom * 1.1, Math.min(1, v), false);
+    line(g, 40, 330 - 300 * P.want, 320, 330 - 300 * P.want, '#c92f62', 8, [20, 14]);
+  } else if (kind === 'barfi') {
+    rough(g, [[15, 120], [345, 120], [345, 240], [15, 240]], '#f3dfb4', 11, 7);
+    g.fillStyle = '#cfd5d8'; g.fillRect(20, 126, 320, 30);
+    line(g, 15 + 330 * P.want, 80, 15 + 330 * P.want, 280, '#c92f62', 8, [20, 14]);
+    line(g, 15 + 330 * Math.min(1, v), 90, 15 + 330 * Math.min(1, v), 270, INK, 10);
+  } else if (kind === 'laddoo') {
+    plate(g); laddooSpots(P.seed, P.want).forEach(s => laddoo(g, s.x, s.y, s.r));
+    oval(g, 180, 180, 84, 66, '#fffaee'); text(g, v + ' / ' + P.want, 180, 182, 50, '#c92f62');
+  } else {
+    cooker(g, 165, 205, 1, 400, true);
+    text(g, v.toFixed(2) + ' s', 180, 40, 60); text(g, 'asked ' + P.want.toFixed(1), 180, 330, 40, '#c92f62');
+  }
+  return true;
+}
+function cardBase() {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  const g = c.getContext('2d');
+  const say = (s, x, y, size, color = INK, font = '"Trebuchet MS",sans-serif', style = 'bold') => {
+    g.font = `${style} ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = color; g.fillText(s, x, y);
+  };
+  g.fillStyle = '#fbf1dc'; g.fillRect(0, 0, 1080, 1350);
+  rough(g, [[30, 30], [1050, 30], [1050, 1320], [30, 1320]], null, 5, 6);
+  say('Andaaza', 546, 142, 100, '#f2a91f', 'Georgia,serif', 'italic bold'); say('Andaaza', 540, 136, 100, INK, 'Georgia,serif', 'italic bold');
+  return { c, g, say };
+}
+const box = (g, x, y, w, h, seed) => rough(g, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], '#fffaee', seed, 4);
+function drawCard(date, rounds, name) {
+  const { c, g, say } = cardBase(), total = rounds.reduce((a, x) => a + x.s, 0), P = puzzle(date);
+  const icon = (i, x, y, k) => {
+    const kind = kindAt(rounds, i);
+    g.save(); g.translate(x, y); g.scale(k, k);
+    if (!mini(g, kind, P[kind], rounds[i].a)) text(g, '?', 180, 180, 140, '#7a5c47');
+    g.restore();
+  };
+  const score = (s, x, y) => { oval(g, x - 42, y - 12, 11, 11, sqColor(s), INK, 3); say(String(s), x + 14, y, 38); };
+  say((name ? name + ' · ' : '') + fmtDate(date) + ' puzzle', 540, 190, 34, '#7a5c47');
+  say(String(total), 500, 350, 165, INK, 'Georgia,serif', 'italic bold');
+  const half = g.measureText(String(total)).width / 2;   // font is still the big one
+  say('/500', 500 + half + 72, 350, 52, '#7a5c47', 'Georgia,serif', 'italic bold');
+  rough(g, [[220, 375], [860, 375], [860, 452], [220, 452]], '#c92f62', 9, 5);
+  say(titleFor(total)[1], 540, 431, 48, '#fff', 'Georgia,serif');
+  const r = rounds.findIndex((x, i) => kindAt(rounds, i) === 'roti');
+  if (r < 0) {   // older saved result without a roti
+    rounds.forEach((x, i) => {
+      const X = i < 3 ? 70 + i * 320 : 230 + (i - 3) * 320, Y = i < 3 ? 520 : 865;
+      box(g, X, Y, 300, 310, 20 + i); icon(i, X + 42, Y + 16, .6);
+      say(NAMES[kindAt(rounds, i)], X + 150, Y + 254, 28, '#7a5c47'); score(x.s, X + 150, Y + 294);
+    });
+  } else {
+    box(g, 70, 480, 940, 530, 40);
+    const pts = rotiPoints(rounds[r].a), got = pts && analyseRoti(pts, 0);
+    if (pts) {   // fit the player's outline, however odd, into the panel
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const k = Math.min(600 / (x1 - x0 || 1), 390 / (y1 - y0 || 1));
+      outline(g, pts, 540 - (x0 + x1) / 2 * k, 705 - (y0 + y1) / 2 * k, k, 9);
+    } else say('?', 540, 760, 160, '#7a5c47');
+    say(got && got.ok ? got.name : 'Gol roti', 540, 950, 50, '#c92f62', 'Georgia,serif', 'italic bold');
+    say(`Roti ${rounds[r].s}/100`, 540, 995, 34, '#7a5c47');
+    rounds.map((x, i) => i).filter(i => i !== r).forEach((i, j) => {
+      const X = 70 + j * 238;
+      box(g, X, 1030, 226, 200, 50 + j); icon(i, X + 49, 1036, .355);
+      say(NAMES[kindAt(rounds, i)], X + 113, 1186, 25, '#7a5c47'); score(rounds[i].s, X + 113, 1220);
+    });
+  }
+  say('Can you beat me?', 540, 1295, 54, '#2f7d52', 'Georgia,serif', 'italic bold');
+  return c;
+}
+function drawRotiCard(a) {
+  const { c, g, say } = cardBase(), pts = rotiPoints(a.keep);
+  say('Gol roti challenge', 540, 200, 40, '#7a5c47');
+  box(g, 70, 250, 940, 780, 40);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min(800 / (x1 - x0 || 1), 660 / (y1 - y0 || 1));
+  outline(g, pts, 540 - (x0 + x1) / 2 * k, 640 - (y0 + y1) / 2 * k, k, 11);
+  say(a.name, 540, 1112, 62, '#c92f62', 'Georgia,serif', 'italic bold');
+  say(a.score + '/100', 540, 1215, 100, INK, 'Georgia,serif', 'italic bold');
+  say('Make a rounder one', 540, 1290, 48, '#2f7d52', 'Georgia,serif', 'italic bold');
+  return c;
+}
+function pngFile(url) {
+  const bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new File([bytes], 'andaaza.png', { type: 'image/png' });
+}
+
+/* ---------- UI ---------- */
+const main = document.getElementById('main');
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
+  e.append(...kids.filter(k => k !== null && k !== undefined && k !== false));
+  return e;
+}
+const btn = (label, fn, cls = '') => el('button', { type: 'button', class: cls, onclick: fn }, label);
+const fmtDate = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+function canvas(w = 360, h = 360, id = 'board') {
+  const c = el('canvas', { id, width: w, height: h, role: 'img', 'aria-label': 'Game drawing' });
+  const k = Math.min(window.devicePixelRatio || 1, 3);
+  c.width = w * k; c.height = h * k;
+  c.g = c.getContext('2d'); c.g.scale(k, k);
+  c.clear = () => c.g.clearRect(0, 0, w, h);
+  c.at = e => { const b = c.getBoundingClientRect(); return { x: (e.clientX - b.left - c.clientLeft) * w / c.clientWidth, y: (e.clientY - b.top - c.clientTop) * h / c.clientHeight }; };
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  return c;
+}
+let game = null, challenge = null, badLink = false, frame = 0, ticker = 0, keyRelease = null;
+function screen(id, ...kids) {
+  cancelAnimationFrame(frame); clearInterval(ticker);
+  main.replaceChildren(el('div', { id, style: 'display:contents' }, ...kids), id === 'play' ? '' : footer());
+  document.getElementById('app').scrollTop = 0;
+}
+function footer() {
+  const f = el('footer', {}, CONFIG.analyticsUrl ? 'No login. We only count visits and finished games.' : 'No login. Nothing you do leaves your phone.');
+  if (CONFIG.upiId) f.append(' ', el('a', { href: 'upi://pay?pa=' + encodeURIComponent(CONFIG.upiId) + '&pn=Andaaza&cu=INR' }, 'Buy us a chai (UPI)'));
+  return f;
+}
+function track(name) { if (CONFIG.analyticsUrl) try { navigator.sendBeacon(CONFIG.analyticsUrl, name); } catch (e) {} }
+
+function home() {
+  const today = istDate();
+  const date = challenge ? challenge.date : today;
+  const day = loadDay(date), n = day.r.length;
+  const hero = canvas(360, 220, 'hero'), g = hero.g;
+  cooker(g, 92, 128, .62, 400, true);
+  glass(g, 218, 190, 105, 68, 46, .62, false);
+  laddoo(g, 291, 172, 25); laddoo(g, 334, 177, 20); laddoo(g, 310, 135, 22);
+  const set = setFor(date, day);
+  const s = streak();
+  const start = () => startGame(date, false);
+  screen('home',
+    el('h1', {}, 'Andaaza'),
+    el('div', { class: 'soft' }, 'अंदाज़ा · the 1-minute daily eye test'),
+    challenge && el('div', { class: 'card banner', id: 'challenge' },
+      el('h2', {}, `${challenge.name || 'A friend'} scored ${challenge.score}/500. Can you beat it?`),
+      el('div', { class: 'soft' }, challenge.date === today ? 'Same puzzle for both of you.' : `You will play the ${fmtDate(challenge.date)} puzzle, so it is a fair fight.`)),
+    badLink && el('div', { class: 'soft' }, 'That challenge link looks broken. Today\u2019s puzzle is still here.'),
+    hero,
+    el('p', {}, 'Pour chai. Cut barfi. Make a gol roti. ', el('span', { class: 'hi' }, 'Aankh se, no scale!')),
+    btn(n === 5 ? 'See result' : n ? `Continue: round ${n + 1} of 5` : challenge ? 'Accept challenge' : 'Play today\u2019s puzzle', start),
+    el('div', { class: 'row' }, btn('Just the roti', rotiMode, 'plain'), btn('Practice', () => startGame('p:' + Math.random(), true), 'plain')),
+    el('div', { class: 'soft' }, `${fmtDate(date)} puzzle · same for everyone` + (s ? ` · streak ${s}` : '')),
+    el('div', { class: 'soft', id: 'today' }, set.map(k => NAMES[k]).join(' · ')));
+}
+function startGame(date, practice) {
+  const day = practice ? { r: [] } : loadDay(date);
+  game = { date, practice, p: puzzle(date), day, set: setFor(date, day) };
+  if (!game.day.r.length) track('start');
+  next();
+}
+const save = () => { if (!game.practice) store.set('d:' + game.date, game.day); };
+function next() {
+  const i = game.day.r.length;
+  if (i >= 5) return result();
+  const kind = game.set[i], P = game.p[kind];
+  const c = canvas(), msg = el('div', { id: 'msg', 'aria-live': 'polite' }), controls = el('div', { id: 'controls' });
+  const task = {
+    chai: `Fill the glass to ${P.label} of its HEIGHT.`,
+    barfi: `Cut ${P.label} of the barfi, measured from the left.`,
+    laddoo: 'How many laddoos? You get one quick look.',
+    cooker: `Stop the cooker at exactly ${kind === 'cooker' && P.want.toFixed(1)} seconds.`,
+    puri: 'Tap the exact centre of the puri.',
+    haldi: `Remember the colour of this ${(P.spice || '').toLowerCase()}, then mix it.`,
+    rangoli: 'Tap where the flower\u2019s mirror image goes.',
+    roti: 'Draw a gol roti in one stroke.'
+  }[kind];
+  screen('play',
+    el('div', { class: 'dots', 'aria-label': `Round ${i + 1} of 5` }, ...game.set.map((_, j) => el('i', { class: j < i ? 'done' : j === i ? 'now' : '' }))),
+    el('div', { class: 'soft' }, `Round ${i + 1}/5 · ${NAMES[kind]}` + (game.practice ? ' · practice' : '')),
+    el('h2', { id: 'task' }, task), c, msg, controls);
+  // draw(p) paints the answer at progress p (0..1); the score is saved before anything moves
+  const done = (score, note, attempt, draw, ms = 800) => {
+    if (game.day.r.length !== i) return;
+    game.day.r.push({ s: score, n: note, a: attempt, k: kind });
+    save();
+    if (i === 4 && !game.practice) { bumpStreak(game.date); track('finish'); }
+    const pts = el('span', { class: 'pts', id: 'pts', 'data-s': score }, '+0');
+    msg.replaceChildren(pts, ' ', note, el('div', { class: 'verdict', id: 'verdict' }, verdict(kind, score, game.date)));
+    c.classList.add('revealed');
+    // the tap that ended the round must not also press the button that appears under it
+    const shown = performance.now();
+    controls.replaceChildren(btn(i === 4 ? 'See my score' : 'Next round', () => { if (performance.now() - shown > 400) next(); }));
+    const party = score >= 90 && !still();
+    const step = () => {
+      if (!c.isConnected) return;
+      const t = still() ? 1e9 : performance.now() - shown, p = Math.min(1, t / ms);
+      c.clear(); draw(p);
+      pts.textContent = '+' + Math.round(score * ease(p));
+      if (party && p === 1 && t < ms + 700) burst(c.g, (t - ms) / 700);
+      if (t < ms + (party ? 700 : 0)) frame = requestAnimationFrame(step);
+    };
+    step();
+  };
+  const live = on => { if (on) game.day.live = i; else delete game.day.live; save(); };
+  PLAY[kind](P, c, msg, controls, done, live);
+}
+
+const PLAY = {
+  chai(P, c, msg, controls, done, live) {
+    const H = 250, base = 320, g = c.g;
+    const vol = h => P.bottom * h + (P.top - P.bottom) * h * h / 2;   // steady pour: wider part rises slower
+    const height = v => { const a = (P.top - P.bottom) / 2; return (-P.bottom + Math.sqrt(P.bottom * P.bottom + 4 * a * v)) / (2 * a); };
+    let t0 = 0, level = 0, over = false;
+    const draw = stream => { c.clear(); glass(g, 180, base, H, P.top, P.bottom, level, stream); };
+    const b = el('button', { type: 'button', id: 'pour' }, 'Hold to pour');
+    const now = () => Math.min(1, height(vol(1) * P.rate * (performance.now() - t0) / 1000));
+    const tick = () => { if (!t0) return; level = now(); if (level >= 1) return stop(); draw(true); frame = requestAnimationFrame(tick); };
+    const begin = () => { if (t0 || over) return; live(true); t0 = performance.now(); b.classList.add('down'); msg.textContent = 'Pouring…'; tick(); };
+    const stop = () => {
+      if (!t0 || over) return;
+      level = now(); t0 = 0; cancelAnimationFrame(frame); b.classList.remove('down');
+      if (level < .04) { live(false); level = 0; draw(false); msg.textContent = 'Press and HOLD, then let go.'; return; }
+      over = true; keyRelease = null;
+      const y = base - H * P.want;
+      done(SCORE.chai(level, P.want), level >= 1 ? 'Overflow!' : `You ${Math.round(level * 100)}%, asked ${Math.round(P.want * 100)}%`, level, p => {
+        glass(g, 180, base, H, P.top, P.bottom, level, false);
+        line(g, 40, y, 40 + 280 * ease(p), y, '#c92f62', 3, [9, 6]);
+        text(g, 'asked', 40, y - 13, 15, '#c92f62', 'left');
+        if (level >= 1) text(g, 'Chai gir gayi!', 180, 40, 26, '#c92f62');
+        else if (p === 1) text(g, 'you', 322, base - H * level + (level > P.want ? -16 : 18), 15, '#3a2418', 'right');
+      });
+    };
+    for (const t of [b, c]) {
+      t.addEventListener('pointerdown', e => { e.preventDefault(); try { t.setPointerCapture(e.pointerId); } catch (x) {} begin(); });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) t.addEventListener(ev, stop);
+      t.addEventListener('contextmenu', e => e.preventDefault());
+    }
+    b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); begin(); keyRelease = stop; } });
+    controls.append(b); draw(false); msg.textContent = 'One pour only. Let go to stop.';
+  },
+  barfi(P, c, msg, controls, done) {
+    const g = c.g, left = 16 + (328 - P.width) * P.offset, W = P.width, y = 125, h = 105;
+    let pos = .04, touched = false, over = false, dragging = false;
+    const bar = () => {
+      rough(g, [[left, y], [left + W, y], [left + W, y + h], [left, y + h]], '#f3dfb4', 11, 3);
+      g.fillStyle = '#cfd5d8'; g.fillRect(left + 3, y + 4, W - 6, 26);
+      const q = seeded(P.seed);
+      for (let i = 0; i < 90; i++) oval(g, left + 8 + q() * (W - 16), y + 8 + q() * (h - 16), 2 + q() * 3, 2, ['#7fa35a', '#fff', '#c98a52'][i % 3], null);
+      rough(g, [[left, y + h], [left + W, y + h], [left + W - 3, y + h + 14], [left + 3, y + h + 14]], '#d9b97e', 12);
+    };
+    const knife = x => {
+      line(g, x, 66, x, 268, INK, 2.5);
+      rough(g, [[x - 1, 62], [x + 15, 72], [x + 15, 108], [x - 1, 108]], '#d9dde0', 13, 2);
+      rough(g, [[x - 5, 24], [x + 10, 24], [x + 10, 62], [x - 5, 62]], '#c92f62', 14);
+    };
+    const draw = () => { c.clear(); bar(); knife(left + W * pos); if (!over) text(g, 'drag anywhere to move the knife', 180, 320, 15, '#7a5c47'); };
+    const slice = () => {
+      if (over || !touched) return;
+      over = true;
+      const x = left + W * P.want, k = left + W * pos;
+      done(SCORE.barfi(pos, P.want), `You ${Math.round(pos * 100)}%, asked ${Math.round(P.want * 100)}%`, pos, p => {
+        const gap = 7 * ease(p * 2);                 // the two pieces come apart, then the truth line drops in
+        for (const side of [-1, 1]) {
+          g.save(); g.translate(side * gap, 0); g.beginPath();
+          side < 0 ? g.rect(-20, 0, k + 20, 360) : g.rect(k, 0, 400 - k, 360);
+          g.clip(); bar(); g.restore();
+          line(g, k + side * gap, y, k + side * gap, y + h + 14);
+        }
+        const q = ease(p * 2 - 1);
+        if (q > 0) line(g, x, 92, x, 92 + 193 * q, '#c92f62', 3.5, [9, 6]);
+        if (p === 1) text(g, P.label + ' is here', Math.max(70, Math.min(290, x)), 303, 17, '#c92f62');
+      }, 1000);
+    };
+    // pointerup as well as click: some mobile browsers swallow the first click right after a drag
+    const cut = btn('Cut!', slice);
+    cut.addEventListener('pointerup', slice);
+    cut.id = 'cut'; cut.disabled = true;
+    const move = e => { if (over) return; pos = Math.max(0, Math.min(1, (c.at(e).x - left) / W)); touched = true; cut.disabled = false; draw(); };
+    c.addEventListener('pointerdown', e => { e.preventDefault(); dragging = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} move(e); });
+    c.addEventListener('pointermove', e => { if (dragging) move(e); });
+    for (const ev of ['pointerup', 'pointercancel']) c.addEventListener(ev, () => dragging = false);
+    const nudge = d => () => { if (over) return; pos = Math.max(0, Math.min(1, pos + d / W)); touched = true; cut.disabled = false; draw(); };
+    controls.append(el('div', { class: 'row' }, btn('◀ a bit', nudge(-2), 'plain'), btn('a bit ▶', nudge(2), 'plain')), cut);
+    draw();
+  },
+  laddoo(P, c, msg, controls, done) {
+    const g = c.g, spots = laddooSpots(P.seed, P.want), N = spots.length;
+    const show = () => { c.clear(); plate(g); spots.forEach(s => laddoo(g, s.x, s.y, s.r)); };
+    const lid = label => { c.clear(); plate(g); oval(g, 180, 180, 140, 140, '#c9ced2'); oval(g, 180, 180, 96, 96, null, '#8d969c', 2); oval(g, 180, 150, 22, 22, '#c92f62'); text(g, label, 180, 220, 20); };
+    const ask = () => {
+      lid('How many?');
+      const input = el('input', { id: 'guess', type: 'text', inputmode: 'numeric', maxlength: '3', placeholder: '?', 'aria-label': 'Your count', autocomplete: 'off' });
+      const lock = btn('Lock my guess', () => {
+        const v = parseInt(input.value, 10);
+        if (!(v >= 0)) return;
+        const order = [...spots].sort((a, b) => Math.round(a.y / 45) - Math.round(b.y / 45) || a.x - b.x);
+        done(SCORE.laddoo(v, N), `You said ${v}, it was ${N}`, v, p => {
+          const lit = Math.min(N, Math.floor(p * N + 1e-6));
+          show();
+          order.slice(0, lit).forEach((s, j) => { oval(g, s.x, s.y, s.r + 2, s.r + 2, null, '#c92f62', 3); text(g, String(j + 1), s.x, s.y + 1, Math.max(11, s.r * .9)); });
+          oval(g, 36, 36, 31, 31, '#fffaee'); text(g, String(lit), 36, 37, 30, '#c92f62');
+        }, Math.min(2000, N * 55));
+      });
+      lock.id = 'lock'; lock.disabled = true;
+      const sync = () => { input.value = input.value.replace(/\D/g, ''); lock.disabled = !input.value; };
+      const step = d => () => { input.value = String(Math.max(0, Math.min(999, (parseInt(input.value, 10) || (d > 0 ? 29 : 31)) + d))); sync(); };
+      input.addEventListener('input', sync);
+      input.addEventListener('keydown', e => { if (e.key === 'Enter' && input.value) lock.click(); });
+      controls.replaceChildren(el('div', { class: 'num' }, btn('−', step(-1), 'plain'), input, btn('+', step(1), 'plain')), lock);
+      msg.textContent = 'Type your count.';
+    };
+    if (game.day.flashed) return ask();
+    lid('Ready?');
+    const ready = btn('Ready, show me!', () => {
+      game.day.flashed = true; save();
+      ready.disabled = true; msg.textContent = 'Look!'; show();
+      const t0 = performance.now();
+      const wait = () => { if (!c.isConnected) return; performance.now() - t0 < 1500 ? frame = requestAnimationFrame(wait) : ask(); };
+      frame = requestAnimationFrame(wait);
+    });
+    ready.id = 'ready'; controls.append(ready);
+  },
+  cooker(P, c, msg, controls, done, live) {
+    const g = c.g;
+    let t0 = 0, over = false;
+    const draw = (t, label) => { c.clear(); cooker(g, 165, 205, 1, t, !!t0 && !over); text(g, label, 180, 40, 34); };
+    const anim = t => { if (!t0 || over || !c.isConnected) return; draw(t, '?.? s'); frame = requestAnimationFrame(anim); };
+    const b = el('button', { type: 'button', id: 'timer' }, 'Start');
+    const press = () => {
+      if (over) return;
+      const now = performance.now();
+      if (!t0) { live(true); t0 = now; b.textContent = 'STOP!'; msg.textContent = 'Count in your head…'; frame = requestAnimationFrame(anim); return; }
+      const got = (now - t0) / 1000;
+      if (got < .3) return;                     // ignore accidental double tap
+      over = true; cancelAnimationFrame(frame);
+      const span = Math.max(P.want, got) * 1.15, at = s => 30 + 300 * Math.min(1, s / span);
+      done(SCORE.cooker(got, P.want), `${Math.abs(got - P.want).toFixed(2)} s ${got > P.want ? 'late' : 'early'}`, got, p => {
+        const now_ = got * ease(p);
+        draw(0, now_.toFixed(2) + ' s');
+        text(g, `asked ${P.want.toFixed(1)} s`, 180, 74, 18, '#c92f62');
+        line(g, 30, 322, 330, 322); line(g, 30, 322, at(now_), 322, '#f2a91f', 7);
+        line(g, at(P.want), 305, at(P.want), 339, '#c92f62', 4);
+        oval(g, at(now_), 322, 8, 8, INK, '#fff', 2);
+      });
+    };
+    b.addEventListener('pointerdown', e => { if (e.button === 0) { e.preventDefault(); press(); } });
+    b.addEventListener('click', e => { if (e.detail === 0) press(); });   // keyboard
+    controls.append(b); draw(0, '0.0 s'); msg.textContent = 'The clock hides once you start.';
+  },
+  haldi(P, c, msg, controls, done) {
+    const g = c.g, W = P.want;
+    c.classList.add('wide'); c.height = c.width * 220 / 360; const k = c.width / 360; g.scale(k, k);
+    const big = (colour, label) => { c.clear(); bowl(g, 180, 110, 100, colour); if (label) text(g, label, 180, 110, 26); };
+    const mix = () => {
+      const v = [180, 50, 50];
+      let over = false;
+      const tracks = () => [
+        `linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map(h => hsl([h, v[1], v[2]])).join()})`,
+        `linear-gradient(90deg,${hsl([v[0], 0, v[2]])},${hsl([v[0], 100, v[2]])})`,
+        `linear-gradient(90deg,#000,${hsl([v[0], v[1], 50])},#fff)`];
+      const lock = btn('That\u2019s the colour!', () => {
+        if (over) return;
+        over = true;
+        const mine = v.slice(), score = SCORE.haldi(mine, W);
+        done(score, score >= 90 ? 'Same to same!' : hint(mine, W), mine, p => {
+          const off = 85 * ease(p);
+          bowl(g, 180 - off, 105, 78, hsl(W)); bowl(g, 180 + off, 105, 78, hsl(mine));
+          if (p === 1) { text(g, 'asked', 95, 203, 18, '#c92f62'); text(g, 'yours', 265, 203, 18); }
+        });
+      });
+      lock.id = 'lock'; lock.disabled = true;
+      const inputs = [['Colour', 359], ['Bright', 100], ['Light', 100]].map(([label, max], j) => {
+        const r = el('input', { type: 'range', min: '0', max: String(max), 'aria-label': label, id: 'mix' + j });
+        r.value = v[j];
+        r.addEventListener('input', () => { v[j] = +r.value; lock.disabled = false; paint(); });
+        return r;
+      });
+      const paint = () => { big(hsl(v)); tracks().forEach((t, j) => inputs[j].style.setProperty('--track', t)); };
+      controls.replaceChildren(...inputs.map((r, j) => el('label', { class: 'slide' }, el('span', {}, r.getAttribute('aria-label')), r)), lock);
+      msg.textContent = 'Now mix it from memory.';
+      paint();
+    };
+    const hint = (a, b) => {
+      const dh = ((a[0] - b[0] + 540) % 360) - 180;
+      if (Math.abs(a[2] - b[2]) > 9) return a[2] > b[2] ? 'Too light' : 'Too dark';
+      if (Math.abs(dh) > 12) return 'Shade is off';
+      if (Math.abs(a[1] - b[1]) > 14) return a[1] > b[1] ? 'Too bright' : 'Too dull';
+      return 'Very close';
+    };
+    if (game.day.seen) return mix();
+    big('#eef0f1', 'Ready?');
+    const ready = btn('Ready, show me!', () => {
+      game.day.seen = true; save();
+      ready.disabled = true; msg.textContent = 'Look! 2 seconds.'; big(hsl(W));
+      const t0 = performance.now();
+      const wait = () => { if (!c.isConnected) return; performance.now() - t0 < 2000 ? frame = requestAnimationFrame(wait) : mix(); };
+      frame = requestAnimationFrame(wait);
+    });
+    ready.id = 'ready'; controls.append(ready);
+  },
+  rangoli(P, c, msg, controls, done) {
+    const g = c.g;
+    let over = false;
+    rangoli(g, P); msg.textContent = 'Green line is the mirror. One tap.';
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (over) return;
+      over = true;
+      const t = c.at(e), d = Math.hypot(t.x - P.mx, t.y - P.my), score = SCORE.rangoli(d);
+      done(score, d < 6 ? 'Mirror perfect!' : `${Math.round(d / 3.6)}% of the board off`, [Math.round(t.x), Math.round(t.y)], p => {
+        const q = ease(p * 1.4), x = P.x + (P.mx - P.x) * q, y = P.y + (P.my - P.y) * q;
+        rangoli(g, P);
+        line(g, P.x, P.y, x, y, INK, 2, [5, 5]);
+        flower(g, t.x, t.y, 9, '#f2a91f');
+        oval(g, x, y, 20, 20, null, '#c92f62', 4);
+        if (p === 1) text(g, 'you', t.x, t.y + (t.y > P.my ? 30 : -30), 16);
+      });
+    });
+  },
+  roti(P, c, msg, controls, done) {
+    drawRoti(c, msg, a => done(a.score, a.name, a.keep, rotiReveal(c, a), 1100));
+  },
+  puri(P, c, msg, controls, done) {
+    const g = c.g;
+    let over = false;
+    puri(g, P); msg.textContent = 'One tap. Soch ke!';
+    c.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (over) return;
+      over = true;
+      const t = c.at(e), d = Math.hypot(t.x - P.x, t.y - P.y);
+      done(SCORE.puri(d, P.radius), d / P.radius < .02 ? 'Dead centre!' : `${Math.round(d / P.radius * 100)}% of the radius off`,
+        [(t.x - P.x) / P.radius, (t.y - P.y) / P.radius], p => {
+          const q = ease(p * 1.6), size = 14 + 40 * (1 - ease(p));
+          puri(g, P);
+          line(g, t.x, t.y, t.x + (P.x - t.x) * q, t.y + (P.y - t.y) * q, INK, 2, [4, 4]);
+          line(g, P.x - size, P.y, P.x + size, P.y, '#c92f62', 3.5); line(g, P.x, P.y - size, P.x, P.y + size, '#c92f62', 3.5);
+          if (p < 1) oval(g, P.x, P.y, P.radius * ease(p), P.radius * ease(p), null, 'rgba(201,47,98,.5)', 3);
+          oval(g, t.x, t.y, 6, 6, INK, '#fff', 2);
+        });
+    });
+  }
+};
+function tava(g) {   // square on purpose: a round rim would be a tracing guide
+  g.fillStyle = '#6d5a50'; g.fillRect(0, 0, 360, 360);
+}
+function drawRoti(c, msg, finish) {
+  const g = c.g;
+  let pts = null, id = null, over = false;
+  const clear = () => { c.clear(); tava(g); };
+  const hint = () => { clear(); text(g, 'start anywhere, do not lift', 180, 180, 17, '#3a2418'); };
+  const trail = () => {
+    clear();
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.strokeStyle = '#ffe3a3'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.stroke();
+    oval(g, pts[0][0], pts[0][1], 6, 6, '#c92f62', '#fff', 2);
+  };
+  c.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (over || id !== null) return;
+    id = e.pointerId; const t = c.at(e); pts = [[t.x, t.y]];
+    try { c.setPointerCapture(e.pointerId); } catch (x) {}
+    msg.textContent = 'Gol gol gol…'; trail();
+  });
+  c.addEventListener('pointermove', e => {
+    if (e.pointerId !== id || pts.length > 4000) return;
+    const t = c.at(e); pts.push([t.x, t.y]); trail();
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (e.type === 'pointercancel') { msg.textContent = 'Stroke got cut. Try again.'; return hint(); }
+    const a = analyseRoti(pts);
+    if (!a.ok) { msg.textContent = a.why; return hint(); }
+    over = true; finish(a);
+  };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  msg.textContent = 'One finger, one stroke.';
+  hint();
+}
+function rotiReveal(c, a) {   // the roti cooks, then a perfect circle is traced over it
+  const g = c.g, pts = rotiPoints(a.keep), k = a.R / 100;
+  return p => {
+    tava(g);
+    outline(g, pts, a.cx, a.cy, k);
+    const q = ease(p * 1.3);
+    g.beginPath(); g.arc(a.cx, a.cy, a.R, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * q);
+    g.setLineDash([10, 7]); g.strokeStyle = '#c92f62'; g.lineWidth = 4; g.stroke(); g.setLineDash([]);
+  };
+}
+const rotiHash = () => /^#roti(?:=(100|[1-9]?\d))?$/.exec(location.hash);
+function rotiMode() {   // quick play: never touches the daily score
+  const hit = rotiHash(), beat = hit && hit[1] !== undefined ? +hit[1] : null;
+  const c = canvas(), msg = el('div', { id: 'msg', 'aria-live': 'polite' }), controls = el('div', { id: 'controls' });
+  screen('play',
+    el('div', { class: 'soft', id: 'rotimode' }, 'Just the roti · does not count in the daily puzzle'),
+    beat !== null && el('div', { class: 'card banner', id: 'beat' }, el('h2', {}, `Your friend\u2019s roti scored ${beat}/100. Make a rounder one.`)),
+    el('h2', { id: 'task' }, 'Draw a gol roti in one stroke.'), c, msg, controls,
+    btn('Back to home', rotiHome, 'plain'));
+  drawRoti(c, msg, a => {
+    track('roti');
+    const pts = el('span', { class: 'pts', id: 'pts', 'data-s': a.score }, '+0');
+    const duel = beat === null ? null : a.score > beat ? `You beat ${beat}!` : a.score < beat ? `Friend still ahead: ${beat}.` : `Tie at ${beat}!`;
+    msg.replaceChildren(pts, ' ', a.name, el('div', { class: 'verdict', id: 'verdict' }, verdict('roti', a.score, a.keep.join())), duel ? el('div', { id: 'duel', class: 'hi' }, duel) : '');
+    c.classList.add('revealed');
+    const draw = rotiReveal(c, a), shown = performance.now();
+    const guard = fn => () => { if (performance.now() - shown > 400) fn(); };
+    controls.replaceChildren(btn('Share my roti', guard(() => rotiResult(a))), btn('Make a rounder one', guard(rotiMode), 'plain'));
+    const step = () => {
+      if (!c.isConnected) return;
+      const p = still() ? 1 : Math.min(1, (performance.now() - shown) / 1100);
+      draw(p); pts.textContent = '+' + Math.round(a.score * ease(p));
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    step();
+  });
+}
+function rotiHome() {
+  if (rotiHash()) leaveChallenge();
+  home();
+}
+function rotiResult(a) {
+  const url = location.href.split('#')[0] + '#roti=' + a.score;
+  const current = () => `My roti scored ${a.score}/100. Make a rounder one\n${url}`;
+  const card = el('img', { id: 'card', alt: 'Your roti card', width: '240', height: '300' });
+  card.src = drawRotiCard(a).toDataURL('image/png');
+  const s = sharing(current, card, () => {});
+  screen('rotiresult',
+    el('div', { class: 'total', id: 'total' }, String(a.score), el('small', {}, '/100')),
+    el('h2', { class: 'hi' }, a.name),
+    el('a', { class: 'btn wa', id: 'wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(current()) }, 'Send on WhatsApp'),
+    card, s.shareCard, s.status,
+    el('div', { class: 'row' }, s.share, btn('Copy', s.doCopy, 'plain')),
+    btn('Make a rounder one', rotiMode),
+    btn('Play the daily puzzle', rotiHome, 'plain'));
+}
+addEventListener('keyup', e => { if ((e.key === ' ' || e.key === 'Enter') && keyRelease) keyRelease(); });
+addEventListener('blur', () => { if (keyRelease) keyRelease(); });
+
+/* ---------- result and sharing ---------- */
+const squares = r => r.map(x => x.s >= 90 ? '🟩' : x.s >= 65 ? '🟨' : x.s >= 35 ? '🟧' : '🟥').join('');
+const sqColor = s => s >= 90 ? '#2f9e58' : s >= 65 ? '#f6cf3a' : s >= 35 ? '#f08a24' : '#d63b3b';
+function shareText(date, rounds, name) {
+  const total = rounds.reduce((a, x) => a + x.s, 0);
+  const url = location.href.split('#')[0] + '#c=' + date + '.' + total + (name ? '.' + encodeURIComponent(name).replace(/\./g, '%2E') : '');
+  return `Andaaza ${fmtDate(date)}: ${total}/500\n${squares(rounds)} ${titleFor(total)[1]}\nBeat my andaaza:\n${url}`;
+}
+async function copy(text_) {
+  try { await navigator.clipboard.writeText(text_); return true; } catch (e) {}
+  const t = el('textarea', { readonly: '' }); t.value = text_; document.body.append(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  t.remove(); return ok;
+}
+function sharing(current, card, refreshCard) {
+  const status = el('div', { class: 'soft', id: 'status', 'aria-live': 'polite' });
+  const doCopy = async () => {
+    const t = current();
+    if (await copy(t)) status.textContent = 'Copied. Paste it anywhere.';
+    else { const box = el('textarea', { id: 'manual', readonly: '' }); box.value = t; status.replaceChildren('Long-press to copy:', box); box.focus(); box.select(); }
+  };
+  const saveCard = () => {
+    const a = el('a', { href: card.src, download: 'andaaza.png' }); document.body.append(a); a.click(); a.remove();
+    status.textContent = 'Card saved. If not, long-press the picture above.';
+  };
+  const shareCard = btn('Share card', () => {
+    refreshCard();
+    let data = null;
+    try { data = { files: [pngFile(card.src)], text: current() }; if (!navigator.canShare(data)) data = null; } catch (e) { data = null; }
+    if (data) navigator.share(data).catch(e => { if (e.name !== 'AbortError') saveCard(); }); else saveCard();
+  }, 'plain');
+  shareCard.id = 'sharecard';
+  const share = navigator.share && btn('Share', () => navigator.share({ text: current() }).catch(e => { if (e.name !== 'AbortError') doCopy(); }), 'plain');
+  return { status, doCopy, shareCard, share };
+}
+function result() {
+  const { date, practice, day, set } = game, total = day.r.reduce((a, x) => a + x.s, 0), title = titleFor(total);
+  const today = istDate();
+  const vs = !practice && challenge && challenge.date === date ? challenge : null;
+  const who = vs && (vs.name || 'your friend');
+  const name = el('input', { id: 'name', maxlength: '16', placeholder: 'Your name (optional)', 'aria-label': 'Your name (optional)', autocomplete: 'nickname' });
+  name.value = cleanName(typeof store.get('name') === 'string' ? store.get('name') : '');
+  const current = () => shareText(date, day.r, cleanName(name.value));
+  const wa = el('a', { class: 'btn wa', id: 'wa', target: '_blank', rel: 'noopener' }, 'Challenge on WhatsApp');
+  const refresh = () => wa.href = 'https://wa.me/?text=' + encodeURIComponent(current());
+  const card = el('img', { id: 'card', alt: 'Your Andaaza result card', width: '240', height: '300' });
+  const paint = () => { if (!practice) card.src = drawCard(date, day.r, cleanName(name.value)).toDataURL('image/png'); };
+  let repaint = 0;
+  name.addEventListener('input', () => { store.set('name', cleanName(name.value)); refresh(); clearTimeout(repaint); repaint = setTimeout(paint, 300); });
+  refresh(); paint();
+  const { status, doCopy, shareCard, share } = sharing(current, card, () => { clearTimeout(repaint); paint(); });
+  const clock = el('b', { id: 'countdown' });
+  const tickClock = () => {
+    const left = Math.ceil((DAY - (Date.now() + IST) % DAY) / 1000);
+    clock.textContent = [left / 3600, left / 60 % 60, left % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+  };
+  screen('result',
+    el('div', { class: 'soft' }, practice ? 'Practice round (not saved)' : `${fmtDate(date)} puzzle`),
+    el('div', { class: 'total', id: 'total' }, String(total), el('small', {}, '/500')),
+    el('h2', { class: 'hi' }, title[1]),
+    el('div', {}, title[2]),
+    vs && el('div', { class: 'card banner', id: 'versus' },
+      el('h2', {}, total > vs.score ? `You beat ${who}!` : total < vs.score ? `${vs.name || 'Your friend'} wins this one.` : `It\u2019s a tie with ${who}!`),
+      el('div', {}, `You ${total} · ${vs.name || 'Friend'} ${vs.score}`)),
+    !practice && wa,
+    !practice && name,
+    !practice && card,
+    !practice && shareCard,
+    !practice && status,
+    el('div', { class: 'card' }, el('table', {}, ...day.r.map((x, i) => el('tr', {},
+      el('td', {}, el('b', {}, NAMES[set[i]]), el('span', {}, x.n)),
+      el('td', {}, String(x.s), el('i', { class: 'sq', style: 'background:' + sqColor(x.s) })))))),
+    !practice && el('div', { class: 'row' }, share || null, btn('Copy', doCopy, 'plain')),
+    !practice && date !== today && btn('Play today\u2019s puzzle', () => { leaveChallenge(); startGame(istDate(), false); }),
+    btn(practice ? 'Practice again' : 'Practice (does not count)', () => startGame('p:' + Math.random(), true), 'plain'),
+    practice && btn('Back to home', home),
+    el('div', { class: 'soft' }, 'Next puzzle in ', clock, streak() ? ` · streak ${streak()} day${streak() > 1 ? 's' : ''}` : ''));
+  tickClock(); ticker = setInterval(tickClock, 1000);
+}
+function leaveChallenge() {
+  challenge = null; badLink = false;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+function boot() {
+  if (rotiHash()) { challenge = null; badLink = false; return rotiMode(); }
+  challenge = parseChallenge(location.hash);
+  badLink = !challenge && location.hash.startsWith('#c=');
+  const date = challenge ? challenge.date : istDate();
+  if (loadDay(date).r.length === 5) startGame(date, false); else home();
+}
+addEventListener('hashchange', boot);
+window.Andaaza = { VERDICTS, SCORE, NAMES, POOL, analyseRoti, puzzle, laddooSpots, parseChallenge, istDate, draw: { glass, laddoo, cooker, puri, rough, oval, line, text } };
+track('visit');
+boot();
+</script>
+</body>
+</html>
