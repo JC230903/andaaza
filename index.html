@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Andaaza: the 1-minute daily eye test</title>
-<meta name="claude:search" content="Andaaza is a one-minute daily eye test game with five quick rounds that change every day, like pouring chai, cutting barfi, matching haldi colour and drawing a round roti. You get a score out of 500 and can challenge friends on WhatsApp.">
+<meta name="claude:search" content="Andaaza is a one-minute daily eye test game with five quick rounds that change every day, like pouring chai, cutting barfi, matching a colour from memory and drawing a round roti. You get a score out of 500 and can challenge friends on WhatsApp.">
 <meta name="description" content="Pour chai, cut barfi, draw a gol roti. Five quick rounds, one puzzle a day. How good is your andaaza? Challenge your friends.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Andaaza: how good is your eye?">
@@ -21,8 +21,8 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:16px/1.4 "Trebuchet MS",ui-rounded,system-ui,sans-serif}
 body{background-image:radial-gradient(rgba(122,92,71,.13) 1px,transparent 1.3px);background-size:13px 13px}
-#app{height:100%;height:100dvh;overflow-y:auto;overscroll-behavior:none}
-main{max-width:430px;margin:0 auto;padding:12px 16px calc(16px + env(safe-area-inset-bottom));min-height:100%;display:flex;flex-direction:column;gap:10px;text-align:center}
+#app{height:100%;height:100dvh;overflow-y:auto;overscroll-behavior:none;touch-action:manipulation}
+main{max-width:430px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));min-height:100%;display:flex;flex-direction:column;gap:10px;text-align:center}
 h1,h2,.big{font-family:Georgia,"Times New Roman",serif}
 h1{font-size:46px;line-height:1;letter-spacing:-1px;font-style:italic;text-shadow:3px 3px 0 var(--sun)}
 h2{font-size:21px;line-height:1.25}
@@ -38,14 +38,14 @@ button:disabled{opacity:.45}
 .dots{display:flex;gap:7px;justify-content:center}
 .dots i{width:26px;height:9px;border:2px solid var(--ink);border-radius:6px;background:var(--card)}
 .dots i.done{background:var(--leaf)}.dots i.now{background:var(--sun)}
-canvas{display:block;margin:0 auto;width:min(100%,calc(100dvh - 290px));min-width:250px;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;margin:0 auto;width:min(100%,calc(100vh - 360px));width:min(100%,calc(100dvh - 290px));min-width:250px;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #play canvas{background:var(--card);border:2.5px solid var(--ink);border-radius:22px 16px 24px 15px;box-shadow:4px 5px 0 rgba(58,36,24,.18)}
 #hero{width:100%;max-width:340px;min-width:0;aspect-ratio:36/22}
 #controls{display:flex;flex-direction:column;gap:9px;touch-action:none}
 #play>*,#play canvas{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #play input{user-select:text;-webkit-user-select:text}
 #msg{min-height:24px;font-weight:bold}
-#play canvas.wide{aspect-ratio:36/22;width:min(100%,calc((100dvh - 440px)*1.636));min-width:240px}
+#play canvas.wide{aspect-ratio:36/22;width:min(100%,calc((100vh - 520px)*1.636));width:min(100%,calc((100dvh - 440px)*1.636));min-width:240px}
 .slide{display:flex;align-items:center;gap:8px;text-align:left;font-weight:bold;font-size:14px}
 .slide span{width:52px;flex:none}
 input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:44px;padding:0;border:0;background:transparent;touch-action:none}
@@ -56,13 +56,13 @@ input[type=range]::-moz-range-thumb{width:32px;height:32px;border:3px solid var(
 .verdict{font-weight:normal;font-style:italic;font-size:15px;color:var(--soft);animation:pop .35s .5s both}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){.verdict{animation:none}}
-#play canvas.revealed{width:min(100%,calc(100dvh - 350px))}
+#play canvas.revealed{width:min(100%,calc(100vh - 420px));width:min(100%,calc(100dvh - 350px))}
 #card{display:block;width:240px;margin:0 auto;border:2.5px solid var(--ink);border-radius:12px;box-shadow:4px 5px 0 rgba(58,36,24,.18);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 .pts{font:italic bold 30px Georgia,serif;color:var(--rani)}
 .num{display:flex;gap:8px;align-items:stretch}
 .num button{width:64px;flex:none;font-size:26px}
 input{font-family:inherit;font-weight:bold;font-size:22px;width:100%;min-width:0;text-align:center;border:2.5px solid var(--ink);border-radius:13px;background:#fff;color:var(--ink);padding:9px}
-textarea{width:100%;height:110px;font:14px monospace;padding:8px;border:2px solid var(--ink);border-radius:10px}
+textarea{width:100%;height:110px;font:16px monospace;padding:8px;border:2px solid var(--ink);border-radius:10px}
 .total{font:italic bold 66px/1 Georgia,serif}
 .total small{font-size:24px;color:var(--soft)}
 table{width:100%;border-collapse:collapse;text-align:left}
@@ -73,6 +73,8 @@ td b{display:block}td span{font-size:13px;color:var(--soft)}
 footer{margin-top:auto;padding-top:10px;font-size:12.5px;color:var(--soft)}
 footer a{color:var(--rani)}
 .banner{background:#ffe3a3}
+#festive{padding:7px 12px;border-color:var(--rani)}
+.festline{color:var(--rani);font-weight:bold}
 </style>
 </head>
 <body>
@@ -132,8 +134,9 @@ function resample(pts, n) {   // equal arc steps, so drawing speed does not matt
   }
   return out;
 }
-function analyseRoti(raw, minSize = 100) {
-  const small = { ok: false, why: 'Bahut chhoti! Draw a bigger roti.' };
+const ROTI_MIN = 170;   // about half the 360 board: a tiny circle is too easy to draw round
+function analyseRoti(raw, minSize = ROTI_MIN) {
+  const small = { ok: false, why: 'Bahut chhoti! Make a bigger roti, fill the tava.' };
   if (!Array.isArray(raw) || raw.length < 8) return small;
   const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
   if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < minSize) return small;
@@ -217,13 +220,36 @@ const VERDICTS = {
     ['Swaad same hai, shape pe mat jao.', 'Aunty puchengi: yeh kis desh ka naksha hai?', 'Practice karo, belan bura nahi maanega.'],
     ['Beta, yeh roti hai ya koi aafat?', 'Isko tod ke churma bana do.', 'Gas pe rakhne se pehle hi haar maan li.']]
 };
-const verdict = (kind, score, seed) => VERDICTS[kind][score >= 90 ? 0 : score >= 65 ? 1 : score >= 35 ? 2 : 3][Math.floor(seeded(seed + kind + score)() * 3)];
+// Festival editions, picked by the Asia/Kolkata date of the puzzle. Same rounds, only the dressing changes.
+const EDITIONS = [
+  { key: 'newyear', days: ['12-31', '01-01'], name: 'New Year edition', banner: 'Naya saal, nayi nazar!', line: '🎉 Happy New Year!', sun: '#f7c948', rani: '#6a3d9a',
+    verdicts: [['Naye saal ki shandaar shuruaat!', 'Resolution poora, pehle hi din!'], ['Saal accha jayega, beta.', 'Badhiya! Ek aur mithai lo.'],
+      ['Resolution: thoda aur dhyaan.', 'Naya saal, naya mauka.'], ['Yeh wala pichhle saal mein gino.', 'Fikar not, poora saal pada hai.']] },
+  { key: 'sankranti', days: ['01-13', '01-14', '01-15'], name: 'Sankranti / Pongal edition', banner: 'Til laddoo, kites and sweet pongal.', line: '🪁 Happy Sankranti and Pongal!', sun: '#ffb627', rani: '#b4450f',
+    verdicts: [['Patang sabse oonchi tumhari!', 'Til-gud khao, aisa hi khelo.'], ['Pongal jaisa meetha score.', 'Manjha tight hai, beta. Shabash.'],
+      ['Patang thodi dagmagayi.', 'Til-gud lo, meetha meetha bolo.'], ['Kai po che! Yeh wali kat gayi.', 'Hawa ulti thi, kal phir udao.']] },
+  { key: 'republic', days: ['01-25', '01-26', '01-27'], name: 'Republic Day edition', banner: 'Jalebi day! Happy Republic Day.', line: '🇮🇳 Happy Republic Day!', sun: '#ffa04d', rani: '#1c6b3c',
+    verdicts: [['Shandaar! Jalebi tumhari pakki.', 'Parade jaisi precision, wah!'], ['Bahut accha. Ek jalebi inaam.', 'Sahi qadam, beta.'],
+      ['Practice karo, parade waale bhi karte hain.', 'Aadhi jalebi kamaayi.'], ['Koi nahi, jalebi phir bhi milegi.', 'Kal phir se, poore josh se!']] }
+];
+const festivalFor = date => { const md = (/^\d{4}-/.test(date) ? date : istDate()).slice(5); return EDITIONS.find(e => e.days.includes(md)) || null; };
+let shownDate = null;   // the puzzle date on screen, for the colour accent
+function applyTheme() {
+  const F = festivalFor(shownDate || istDate()), root = document.documentElement;
+  for (const k of ['sun', 'rani']) F ? root.style.setProperty('--' + k, F[k]) : root.style.removeProperty('--' + k);
+  if (F) root.dataset.edition = F.key; else delete root.dataset.edition;
+}
+function verdict(kind, score, seed) {
+  const band = score >= 90 ? 0 : score >= 65 ? 1 : score >= 35 ? 2 : 3, r = seeded(seed + kind + score), F = festivalFor(seed);
+  const list = F && (r() < .5 || kind === 'roti') ? F.verdicts[band] : VERDICTS[kind][band];
+  return list[Math.floor(r() * list.length)];
+}
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = p => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
 
 const POOL = ['chai', 'barfi', 'laddoo', 'cooker', 'puri', 'haldi', 'rangoli'];
 const LEGACY = POOL.slice(0, 5);   // results saved before rounds rotated carry no round kind
-const NAMES = { chai: 'Chai pour', barfi: 'Barfi cut', laddoo: 'Laddoo count', cooker: 'Cooker timer', puri: 'Puri centre', haldi: 'Haldi match', rangoli: 'Rangoli mirror', roti: 'Gol roti' };
+const NAMES = { chai: 'Chai pour', barfi: 'Barfi cut', laddoo: 'Laddoo count', cooker: 'Cooker timer', puri: 'Puri centre', haldi: 'Rang match', rangoli: 'Rangoli mirror', roti: 'Gol roti' };
 const SPICES = [['Haldi', 43, 92, 50], ['Laal mirch', 8, 78, 44], ['Dhaniya', 88, 34, 40], ['Kesar', 24, 94, 52], ['Mehendi', 68, 52, 32], ['Gulal', 336, 78, 58],
   ['Jamun', 282, 44, 32], ['Elaichi', 80, 34, 62], ['Dalchini', 20, 58, 32], ['Neel', 222, 68, 46], ['Aam', 36, 96, 58], ['Peacock paint', 184, 72, 36]];
 function rangoliAt(r) {   // a tilted mirror line and a dot; both dot and image stay on the board
@@ -437,6 +463,21 @@ function rangoli(g, P) {   // floor, mirror line and the dot to be mirrored
   flower(g, P.x, P.y, 11, '#c92f62');
 }
 
+function decorate(g, key, x, y, k) {   // one small festive motif centred on x, y
+  g.save(); g.translate(x, y); g.scale(k, k);
+  if (key === 'sankranti') {   // a kite and its tail
+    line(g, 0, 22, -10, 44, INK, 1.5);
+    rough(g, [[0, -26], [20, 0], [0, 22], [-20, 0]], '#c92f62', 31, 2);
+    rough(g, [[0, -26], [20, 0], [0, 0]], '#ffd05a', 32, 2);
+    line(g, -20, 0, 20, 0, INK, 1.5); line(g, 0, -26, 0, 22, INK, 1.5);
+  } else if (key === 'newyear') {   // a little firework
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = ['#f2a91f', '#c92f62', '#6a3d9a'][i % 3]; line(g, Math.cos(a) * 9, Math.sin(a) * 9, Math.cos(a) * 24, Math.sin(a) * 24, c, 3.5); oval(g, Math.cos(a) * 30, Math.sin(a) * 30, 2.5, 2.5, c, null); }
+  } else {   // a jalebi
+    for (const [w, c] of [[9, INK], [5.5, '#f28c1b']]) { g.beginPath(); for (let i = 0; i <= 90; i++) { const a = i / 90 * 5.5 * Math.PI, r = 3 + i / 90 * 21; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
+  }
+  g.restore();
+}
+
 /* ---------- result card ---------- */
 const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
 function mini(g, kind, P, a) {   // one attempt, drawn in a 360x360 space
@@ -504,11 +545,14 @@ function drawCard(date, rounds, name) {
     g.restore();
   };
   const score = (s, x, y) => { oval(g, x - 42, y - 12, 11, 11, sqColor(s), INK, 3); say(String(s), x + 14, y, 38); };
-  say((name ? name + ' · ' : '') + fmtDate(date) + ' puzzle', 540, 190, 34, '#7a5c47');
-  say(String(total), 500, 350, 165, INK, 'Georgia,serif', 'italic bold');
+  const F = festivalFor(date), accent = F ? F.rani : '#c92f62';
+  say((name ? name + ' · ' : '') + fmtDate(date) + ' puzzle', 540, F ? 180 : 190, 34, '#7a5c47');
+  if (F) say(F.line, 540, 222, 36, accent);
+  say(String(total), 500, F ? 364 : 350, 165, INK, 'Georgia,serif', 'italic bold');
   const half = g.measureText(String(total)).width / 2;   // font is still the big one
-  say('/500', 500 + half + 72, 350, 52, '#7a5c47', 'Georgia,serif', 'italic bold');
-  rough(g, [[220, 375], [860, 375], [860, 452], [220, 452]], '#c92f62', 9, 5);
+  say('/500', 500 + half + 72, F ? 364 : 350, 52, '#7a5c47', 'Georgia,serif', 'italic bold');
+  rough(g, [[220, 375], [860, 375], [860, 452], [220, 452]], accent, 9, 5);
+  if (F) { decorate(g, F.key, 190, 300, 1.6); decorate(g, F.key, 890, 300, 1.6); }
   say(titleFor(total)[1], 540, 431, 48, '#fff', 'Georgia,serif');
   const r = rounds.findIndex((x, i) => kindAt(rounds, i) === 'roti');
   if (r < 0) {   // older saved result without a roti
@@ -577,6 +621,7 @@ function canvas(w = 360, h = 360, id = 'board') {
 let game = null, challenge = null, badLink = false, frame = 0, ticker = 0, keyRelease = null;
 function screen(id, ...kids) {
   cancelAnimationFrame(frame); clearInterval(ticker);
+  applyTheme();
   main.replaceChildren(el('div', { id, style: 'display:contents' }, ...kids), id === 'play' ? '' : footer());
   document.getElementById('app').scrollTop = 0;
 }
@@ -595,6 +640,12 @@ function home() {
   cooker(g, 92, 128, .62, 400, true);
   glass(g, 218, 190, 105, 68, 46, .62, false);
   laddoo(g, 291, 172, 25); laddoo(g, 334, 177, 20); laddoo(g, 310, 135, 22);
+  shownDate = date;
+  const F = festivalFor(date);
+  if (F) { decorate(g, F.key, 325, 48, 1.2); decorate(g, F.key, 214, 34, .8); }
+  if (F && F.key === 'sankranti') for (const [x, y, r] of [[291, 172, 25], [334, 177, 20], [310, 135, 22]]) {   // sesame makes them til laddoos
+    const q = seeded('til' + x); for (let i = 0; i < 16; i++) { const a = q() * 7, d = Math.sqrt(q()) * r * .8; oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d, 2.6, 1.6, '#fff6dc', '#7a5c47', .6); }
+  }
   const set = setFor(date, day);
   const s = streak();
   const start = () => startGame(date, false);
@@ -604,6 +655,7 @@ function home() {
     challenge && el('div', { class: 'card banner', id: 'challenge' },
       el('h2', {}, `${challenge.name || 'A friend'} scored ${challenge.score}/500. Can you beat it?`),
       el('div', { class: 'soft' }, challenge.date === today ? 'Same puzzle for both of you.' : `You will play the ${fmtDate(challenge.date)} puzzle, so it is a fair fight.`)),
+    F && el('div', { class: 'card banner', id: 'festive' }, el('b', { class: 'festline' }, F.name), el('div', { class: 'soft' }, F.banner)),
     badLink && el('div', { class: 'soft' }, 'That challenge link looks broken. Today\u2019s puzzle is still here.'),
     hero,
     el('p', {}, 'Pour chai. Cut barfi. Make a gol roti. ', el('span', { class: 'hi' }, 'Aankh se, no scale!')),
@@ -615,6 +667,7 @@ function home() {
 function startGame(date, practice) {
   const day = practice ? { r: [] } : loadDay(date);
   game = { date, practice, p: puzzle(date), day, set: setFor(date, day) };
+  shownDate = date;
   if (!game.day.r.length) track('start');
   next();
 }
@@ -952,6 +1005,7 @@ const rotiHash = () => /^#roti(?:=(100|[1-9]?\d))?$/.exec(location.hash);
 function rotiMode() {   // quick play: never touches the daily score
   const hit = rotiHash(), beat = hit && hit[1] !== undefined ? +hit[1] : null;
   const c = canvas(), msg = el('div', { id: 'msg', 'aria-live': 'polite' }), controls = el('div', { id: 'controls' });
+  shownDate = null;
   screen('play',
     el('div', { class: 'soft', id: 'rotimode' }, 'Just the roti · does not count in the daily puzzle'),
     beat !== null && el('div', { class: 'card banner', id: 'beat' }, el('h2', {}, `Your friend\u2019s roti scored ${beat}/100. Make a rounder one.`)),
@@ -1003,7 +1057,8 @@ const sqColor = s => s >= 90 ? '#2f9e58' : s >= 65 ? '#f6cf3a' : s >= 35 ? '#f08
 function shareText(date, rounds, name) {
   const total = rounds.reduce((a, x) => a + x.s, 0);
   const url = location.href.split('#')[0] + '#c=' + date + '.' + total + (name ? '.' + encodeURIComponent(name).replace(/\./g, '%2E') : '');
-  return `Andaaza ${fmtDate(date)}: ${total}/500\n${squares(rounds)} ${titleFor(total)[1]}\nBeat my andaaza:\n${url}`;
+  const F = festivalFor(date);
+  return `Andaaza ${fmtDate(date)}: ${total}/500\n${F ? F.line + '\n' : ''}${squares(rounds)} ${titleFor(total)[1]}\nBeat my andaaza:\n${url}`;
 }
 async function copy(text_) {
   try { await navigator.clipboard.writeText(text_); return true; } catch (e) {}
@@ -1056,6 +1111,7 @@ function result() {
   screen('result',
     el('div', { class: 'soft' }, practice ? 'Practice round (not saved)' : `${fmtDate(date)} puzzle`),
     el('div', { class: 'total', id: 'total' }, String(total), el('small', {}, '/500')),
+    !practice && festivalFor(date) && el('div', { class: 'festline', id: 'festline' }, festivalFor(date).line),
     el('h2', { class: 'hi' }, title[1]),
     el('div', {}, title[2]),
     vs && el('div', { class: 'card banner', id: 'versus' },
@@ -1088,7 +1144,7 @@ function boot() {
   if (loadDay(date).r.length === 5) startGame(date, false); else home();
 }
 addEventListener('hashchange', boot);
-window.Andaaza = { VERDICTS, SCORE, NAMES, POOL, analyseRoti, puzzle, laddooSpots, parseChallenge, istDate, draw: { glass, laddoo, cooker, puri, rough, oval, line, text } };
+window.Andaaza = { VERDICTS, EDITIONS, festivalFor, SCORE, NAMES, POOL, analyseRoti, puzzle, laddooSpots, parseChallenge, istDate, draw: { glass, laddoo, cooker, puri, rough, oval, line, text } };
 track('visit');
 boot();
 </script>

@@ -136,6 +136,7 @@ async function play(page, date, prefix) {
   assert.deepStrictEqual(size, [1080, 1350]);
   const saveCard = async n => fs.writeFileSync(path.join(SHOTS, n), Buffer.from((await page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
   await saveCard('23-card.png');
+  await page.evaluate(() => { navigator.canShare = () => false; });
   const dl = page.waitForEvent('download'); await page.locator('#sharecard').tap();
   assert.strictEqual((await dl).suggestedFilename(), 'andaaza.png');
   await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.shared = [d.files[0].name, d.files[0].size, d.text]; }; });
@@ -251,7 +252,7 @@ async function play(page, date, prefix) {
   const ro = await open(browser, {}, FILE + '#roti');
   const rt = await touch(ro.page);
   await noScroll(ro.page);
-  await stroke(ro.page, rt, shape('circle', 15));
+  await stroke(ro.page, rt, shape('circle', 55));
   assert.ok((await ro.page.textContent('#msg')).includes('bigger'));
   await stroke(ro.page, rt, [[60, 60], [150, 152], [300, 300], [200, 202], [280, 281], [300, 302], [310, 312], [320, 322]]);
   assert.ok((await ro.page.textContent('#msg')).includes('line'));
@@ -290,15 +291,51 @@ async function play(page, date, prefix) {
   shapes.spiral = Array.from({ length: 200 }, (_, i) => [180 + (30 + i * .5) * Math.cos(i / 10), 180 + (30 + i * .5) * Math.sin(i / 10)]);
   const res = await sc.page.evaluate(all => Object.fromEntries(Object.entries(all).map(([k, p]) => { const a = window.Andaaza.analyseRoti(p); return [k, a.ok ? [a.score, a.name] : [0, a.why]]; })), shapes);
   console.log('roti scores:', JSON.stringify(res));
-  assert.ok(res.circle[0] >= 98 && res.tinyCircle[0] >= 98 && res.fastCircle[0] >= 93);
+  assert.ok(res.circle[0] >= 98 && res.fastCircle[0] >= 93);
+  assert.ok(res.tinyCircle[0] === 0 && /bigger/.test(res.tinyCircle[1]), 'tiny circle rejected');
   assert.ok(res.wobbly[0] >= 60 && res.wobbly[0] <= 85, 'wobbly');
   assert.ok(res.square[0] < 45 && res.triangle[0] < 30 && res.scribble[0] <= 5 && res.spiral[0] <= 10 && res.halfCircle[0] <= 10);
   assert.ok(res.openCircle[0] < 80);
-  assert.strictEqual(await sc.page.evaluate(p => window.Andaaza.analyseRoti(p).ok, shape('circle', 40)), false);
+  assert.strictEqual(await sc.page.evaluate(p => window.Andaaza.analyseRoti(p).ok, shape('circle', 80)), false);
+  assert.strictEqual(await sc.page.evaluate(p => window.Andaaza.analyseRoti(p).ok, shape('circle', 90)), true);
   await sc.page.goto(FILE + '#roti=84'); await sc.page.reload();
   assert.ok((await sc.page.textContent('#beat')).includes('84/100'));
   for (const bad of ['#roti=101', '#roti=<b>', '#roti=007']) { await sc.page.goto(FILE + bad); await sc.page.reload(); assert.strictEqual(await sc.page.locator('#rotimode').count(), 0, bad); }
   await sc.ctx.close();
+
+  // festival editions follow the IST date; other days are plain
+  const cases = [['2026-12-30', null], ['2026-12-31', 'newyear'], ['2027-01-01', 'newyear'], ['2027-01-02', null], ['2027-01-13', 'sankranti'], ['2027-01-15', 'sankranti'],
+    ['2027-01-16', null], ['2027-01-25', 'republic'], ['2027-01-27', 'republic'], ['2027-01-28', null]];
+  for (const [d, key] of cases) {
+    const f = await open(browser, {}, FILE, onDate(d));
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.edition || null), key, d);
+    assert.strictEqual(await f.page.locator('#festive').count(), key ? 1 : 0, d);
+    await noScroll(f.page);
+    await f.ctx.close();
+  }
+  // IST midnight, not the phone's or UTC midnight
+  for (const [iso, key] of [['2026-12-30T18:29:00Z', null], ['2026-12-30T18:31:00Z', 'newyear']]) {
+    const f = await open(browser, { timezoneId: 'America/New_York' }, FILE, `Date.now = () => ${Date.parse(iso)}`);
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.edition || null), key, iso);
+    await f.ctx.close();
+  }
+  for (const [d, key] of [['2027-01-01', 'newyear'], ['2027-01-14', 'sankranti'], ['2027-01-26', 'republic'], ['2027-02-10', null]]) {
+    const f = await open(browser, {}, FILE, onDate(d));
+    await shot(f.page, `f-${key || 'normal'}-home`);
+    await f.page.getByRole('button', { name: /Play today/ }).tap();
+    await play(f.page, d);
+    const line = await f.page.evaluate(d => (window.Andaaza.festivalFor(d) || {}).line || null, d);
+    const msg = decodeURIComponent((await f.page.getAttribute('#wa', 'href')).split('?text=')[1]);
+    assert.strictEqual(await f.page.locator('#festline').count(), line ? 1 : 0, d);
+    assert.strictEqual(/Happy/.test(msg), !!line, d);
+    if (line) assert.ok(msg.includes(line));
+    await shot(f.page, `f-${key || 'normal'}-result`);
+    fs.writeFileSync(path.join(SHOTS, `f-${key || 'normal'}-card.png`), Buffer.from((await f.page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
+    await f.ctx.close();
+  }
+  const ed = await open(browser);
+  assert.ok(await ed.page.evaluate(() => window.Andaaza.EDITIONS.every(e => e.verdicts.length === 4 && e.verdicts.every(b => b.length === 2 && b.every(v => v.length > 10)))));
+  await ed.ctx.close();
 
   // reduced motion: the score is final at once; every verdict list is complete
   const rm = await open(browser, { reducedMotion: 'reduce' }, FILE, onDate('2026-01-03'));
