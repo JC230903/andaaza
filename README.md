@@ -1,18 +1,36 @@
-# Andaaza
+# Andaaza (version 3)
 
-A one-minute daily "eye test" to challenge friends with. Static files, no build, no external requests.
+A link opens straight onto one challenge: draw a round pancake (Desi edition: roti) in one stroke, watch it cook, send it to a friend.
+The pancake is level 1 of a 30-level Kitchen Journey (5 kitchens of 6, same one stroke), with stars, a map,
+a collection book, unlockable pans, toppings and faces, and an endless Rush hour after kitchen 1.
+"Daily 5" is the five-round daily puzzle. Static files, no build, no requests to other sites.
 
 ## Host
-Upload `index.html`, `favicon.svg` and `og.png` to any static host.
-
+Upload `index.html`, `assets/`, `favicon.svg`, `og.png` and `LICENSES.md` to any static host.
 The `og:image` and `og:url` tags in `index.html` point at the GitHub Pages address; change them if the site moves.
+
+## Editions
+Desi when the phone's time zone is Asia/Kolkata or Asia/Calcutta, otherwise worldwide. The on-screen switch is remembered.
+`?desi` and `?world` in the address override it. Same puzzles and scoring in both.
+
+## Links
+- `#p=<w|d>.<score x10>.<49 characters>`: a drawn shape. The score is recomputed from the shape.
+- `#c=YYYY-MM-DD.total[.name]`: daily puzzle challenge.
+- `#roti` and `#roti=49`: first-version links, still work.
+- `#l=<w|d>.<level 2-30>.<score x10>.<135 or 270 characters>`: a level drawing; the score is recomputed.
+- `#rush=<served>.<7-character order seed>`: a Rush hour score to beat (same orders on rematch, self-reported score). Older score-only links also work.
 
 ## Config (top of the script in index.html)
 - `upiId`: if filled, shows a UPI support link in the footer. Empty = hidden.
-- `analyticsUrl`: if filled, sends `visit`/`start`/`finish` beacons and the footer text changes to say so. Empty = no tracking.
+- `analyticsUrl`: if filled, sends `visit`/`start`/`finish`/`roti` beacons. Empty = no tracking.
 
 ## Test
-`node test.js` (needs Playwright with Chromium). Screenshots go to `shots/`.
+`node test.js` (needs Playwright with Chromium). `node test.js journey` runs only the levels, book and Rush part.
+Screenshots go to `shots/`. `node sim.js` prints the difficulty table (simulated thumbs, three skill levels);
+level forgiveness is the `K` list in `assets/shapes.js`. Progress is one `andaaza:save` object in localStorage.
 
 ## Limits
-Scores live on the player's phone and the challenge link is not signed, so a determined friend can fake a score.
+Links are not signed, so a determined friend can forge a shape or a daily score.
+
+## Returning and sharing
+The Daily 5 button shows partial progress or a check on completion. Finish a daily puzzle to see the next day's first order and your three-day ticket. The reset follows India time. Progress stays in this browser. Challenge links contain only game data. If native sharing is unavailable, a dialog offers the link, a download and WhatsApp. These actions are opt-in. No analytics or payment account is configured.

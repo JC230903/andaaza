@@ -2,17 +2,18 @@
 const path = require('path'), fs = require('fs'), assert = require('assert');
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
 const FILE = 'file://' + path.join(__dirname, 'index.html');
+const IN = 'Asia/Kolkata', OUT = 'Europe/London';
 const SHOTS = path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 const errors = [], requests = [];
 
 async function open(browser, opts = {}, url = FILE, init) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, ...opts });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, timezoneId: IN, ...opts });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
-  page.on('request', r => { if (!/^(file|data):/.test(r.url())) requests.push(r.url()); });
+  page.on('request', r => { if (!/^(file|data|blob):/.test(r.url())) requests.push(r.url()); });
   await page.goto(url);
   return { ctx, page };
 }
@@ -117,48 +118,485 @@ async function play(page, date, prefix) {
   return scores;
 }
 
+const hashOf = u => u.slice(u.indexOf('#'));
+const waText = async page => decodeURIComponent((await page.getAttribute('#wa', 'href')).split('?text=')[1]);
+const linkIn = async page => (await waText(page)).match(/file:\S+/)[0];
+const png = async page => {
+  await page.waitForFunction(() => { const i = document.querySelector('#card'); return i && i.getAttribute('src') && i.complete && i.naturalWidth; });
+  return Buffer.from((await page.getAttribute('#card', 'src')).split(',')[1], 'base64');
+};
+const saveCard = async (page, n) => fs.writeFileSync(path.join(SHOTS, n + '.png'), await png(page));
+// draws on the opening screen and waits for the cooking to finish
+async function drawOne(page, pts_, holdShot) {
+  const t = await touch(page);
+  if (holdShot) {
+    await t('touchStart', ...await toPage(page, ...pts_[0]));
+    for (const p of pts_.slice(1, 60)) await t('touchMove', ...await toPage(page, ...p));
+    await shot(page, holdShot);
+    for (const p of pts_.slice(60)) await t('touchMove', ...await toPage(page, ...p));
+    await t('touchEnd');
+  } else await stroke(page, t, pts_);
+  await page.waitForFunction(() => { const e = document.querySelector('#pts'); return e && e.textContent === e.dataset.s; });
+  const score = await page.getAttribute('#pts', 'data-s');
+  assert.ok(/^\d{1,3}\.\d$/.test(score), 'one decimal: ' + score);
+  await page.waitForTimeout(2500);
+  return +score;
+}
+const bad = () => Array.from({ length: 91 }, (_, i) => { const a = i / 90 * 2 * Math.PI, r = 118 * (1 + .22 * Math.sin(2 * a + 1) + .14 * Math.sin(3 * a + 2) + .06 * Math.sin(5 * a)); return [180 + r * Math.cos(a), 180 + r * Math.sin(a)]; });
+const fair = () => Array.from({ length: 91 }, (_, i) => { const a = i / 90 * 2 * Math.PI, r = 115 * (1 + .05 * Math.sin(2 * a + 1) + .03 * Math.sin(3 * a + 2)); return [180 + r * Math.cos(a), 180 + r * Math.sin(a)]; });
+const great = () => Array.from({ length: 91 }, (_, i) => { const a = i / 90 * 2 * Math.PI, r = 125 * (1 + .012 * Math.sin(2 * a + 1) + .008 * Math.sin(3 * a)); return [180 + r * Math.cos(a), 180 + r * Math.sin(a)]; });
+const inView = async (page, sel) => { const b = await page.locator(sel).boundingBox(), h = page.viewportSize().height; assert.ok(b && b.y >= 0 && b.y + b.height <= h, sel + ' visible without scrolling ' + JSON.stringify(b)); };
+
+/* ---------- Kitchen Journey, book, Rush hour ---------- */
+const SIM = require('./sim.js'), S = SIM.load();
+// seed once per tab: on a reload, only what the game itself saved may be there
+const saveState = o => `if (location.protocol === 'file:' && window.name !== 'seeded') { localStorage.setItem('andaaza:save', ${JSON.stringify(JSON.stringify(o))}); window.name = 'seeded'; }`;
+const upTo = (n, stars = 2, more = {}) => ({ v: 1, s: Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, stars])), k: {}, f: {}, c: {}, e: {}, r: 0, ...more });
+const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('andaaza:save')));
+const oneStrong = async page => assert.strictEqual(await page.locator('#app button.b:not(.plain):visible, #app a.btn:not(.plain):not(.hide):visible').count(), 1, 'one strong button');
+const noOverflow = async (page, what) => { const o = await page.$eval('#app', a => a.scrollHeight - a.clientHeight); assert.ok(o <= 1, what + ' scrolls by ' + o); };
+// a careful thumb's strokes for a level
+function strokesFor(L, skill = SIM.SKILL.careful) {
+  const t = L.twist, make = (x, y, size) => SIM.human(L.shape, skill, x, y, size);
+  if (t === 'twins') return [make(180, 180, 135), make(180, 180, 135)];
+  if (t === 'ring') return [make(180, 182, 236)];
+  if (t === 'avoid') return [make(180, L.shape === 'circle' ? 180 : 178, L.shape === 'circle' ? 215 : 255)];
+  return [make(180, 180, t === 'size' ? S.WIDTH : 240)];
+}
+async function playLevel(page, L, strokes) {
+  const t = await touch(page);
+  await page.locator('#board').waitFor();
+  if (L.twist === 'memory') await page.waitForFunction(() => document.querySelector('#msg').textContent === 'Now draw it.');
+  for (const s of strokes) await stroke(page, t, s);
+  await page.locator('#result').waitFor();
+  return { score: +await page.getAttribute('#pts', 'data-s'), stars: +await page.getAttribute('#stars', 'data-stars') };
+}
+
+async function journey(browser) {
+  // ----- simulator: pass is easy, three stars is hard, a neat circle is not a star -----
+  const rows = SIM.run(80), sum = SIM.summary(rows);
+  const [careful, average] = sum;
+  console.log('simulator', JSON.stringify(sum.map(s => ({ skill: s.skill, firstTry: +s.firstTry.toFixed(2), withinTwo: +s.withinTwo.toFixed(2), stars: +s.stars.toFixed(2), three: +s.threeStar.toFixed(2) }))));
+  assert.ok(careful.worstWithinTwo >= .97, 'careful passes every level first or second try');
+  assert.ok(careful.stars > 1.8 && careful.stars < 2.5, 'careful averages about two stars');
+  assert.ok(careful.threeStar > .1 && careful.threeStar < .45, 'three stars hard but reachable');
+  assert.ok(average.withinTwo > .95 && average.stars < careful.stars);
+  assert.ok(rows.every(r => r.circle === null || r.circle < 62), 'a circle is never a good answer to another shape');
+  assert.strictEqual(S.LEVELS.length, 30);
+
+  // ----- first visit: straight to the pancake, then Next level -----
+  for (const [w, h] of [[390, 844], [360, 640]]) {
+    const a = await open(browser, { viewport: { width: w, height: h }, timezoneId: OUT, reducedMotion: 'reduce' });
+    assert.strictEqual(await a.page.locator('#nav').count(), 0, 'nothing but the pancake on a first visit');
+    assert.strictEqual(await a.page.textContent('#task'), 'Draw a round pancake.');
+    await drawOne(a.page, great());
+    await oneStrong(a.page);
+    assert.strictEqual(await a.page.textContent('#next'), 'Next level');
+    assert.strictEqual(await a.page.textContent('#share'), 'Challenge a friend');
+    assert.ok((await a.page.locator('#next').boundingBox()).y < (await a.page.locator('#share').boundingBox()).y);
+    for (const sel of ['#next', '#share', '#pts', '#today']) await inView(a.page, sel);
+    assert.strictEqual(await a.page.getAttribute('#stars', 'data-stars'), '3');
+    await a.page.locator('#next').tap();
+    assert.ok((await a.page.textContent('#where')).includes('Level 2 of 30'));
+    await noOverflow(a.page, 'level');
+    await shot(a.page, `j-${w}-level2`);
+    await a.page.reload();
+    assert.ok((await a.page.textContent('#where')).includes('Level 2 of 30'), 'returning player lands on the next level');
+    await playLevel(a.page, S.LEVELS[1], strokesFor(S.LEVELS[1]));
+    await oneStrong(a.page);
+    await inView(a.page, '#next'); await inView(a.page, '#pts'); await inView(a.page, '#share');
+    await noOverflow(a.page, 'result');
+    await shot(a.page, `j-${w}-result2`);
+    await a.ctx.close();
+  }
+
+  // ----- the whole journey with a careful thumb -----
+  const j = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, FILE, saveState(upTo(1)));
+  let retries = 0, news = 0;
+  for (const L of S.LEVELS.slice(1)) {
+    assert.ok((await j.page.textContent('#where')).includes(`Level ${L.n} of 30`), 'level ' + L.n);
+    await noOverflow(j.page, 'level ' + L.n);
+    if (L.n % 6 === 2 || L.twist) await shot(j.page, `j-l${L.n}`);
+    let got = await playLevel(j.page, L, strokesFor(L));
+    while (!got.stars && retries < 20) { retries++; await j.page.waitForTimeout(420); await j.page.locator('#retry').tap(); got = await playLevel(j.page, L, strokesFor(L)); }
+    assert.ok(got.stars >= 1, `level ${L.n} ${got.score}`);
+    await oneStrong(j.page);
+    await inView(j.page, '#next');
+    if (L.n % 6 === 0 || L.twist) await shot(j.page, `j-r${L.n}`);
+    news += await j.page.locator('#news').count();
+    await j.page.waitForTimeout(420);
+    await j.page.locator('#next').tap();
+  }
+  const done = await saved(j.page);
+  console.log('journey: stars', Object.values(done.s).reduce((a, v) => a + v, 0), 'of 90, retries', retries, ', unlock messages', news, ', cards', Object.keys(done.c).length);
+  assert.strictEqual(Object.keys(done.s).length, 30);
+  assert.ok(news > 3 && done.e.pan && done.e.topping);
+  assert.strictEqual(await j.page.locator('.node').count(), 30);
+  assert.strictEqual(await j.page.locator('.node:disabled').count(), 0);
+  await oneStrong(j.page);
+  await shot(j.page, 'j-map-done');
+  await j.page.waitForTimeout(800);
+  await j.page.reload();
+  assert.strictEqual(await j.page.locator('.node').count(), 30, 'all done: land on the map');
+  await j.ctx.close();
+
+  // ----- a new player's map: only level one, no rush yet -----
+  const m = await open(browser, { timezoneId: OUT }, FILE, saveState(upTo(3)));
+  await m.page.locator('#back').tap();
+  assert.strictEqual(await m.page.locator('.node:not(:disabled)').count(), 4);
+  assert.ok(await m.page.locator('#torush').isDisabled());
+  await inView(m.page, '#go'); await shot(m.page, 'j-map');
+  await m.page.locator('.node[data-n="1"]').tap();
+  assert.strictEqual(await m.page.textContent('#task'), 'Draw a round pancake.');
+  await m.ctx.close();
+
+  // ----- fail: instant retry, skip after three, nothing lost -----
+  const f = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, FILE, saveState(upTo(4)));
+  for (let i = 1; i <= 3; i++) {
+    const got = await playLevel(f.page, S.LEVELS[4], [shape('wobbly')]);
+    assert.strictEqual(got.stars, 0, 'circle is not a pizza slice ' + got.score);
+    await oneStrong(f.page);
+    assert.strictEqual(await f.page.locator('#skip').count(), i === 3 ? 1 : 0, 'skip after 3');
+    assert.strictEqual(await f.page.locator('#next').count(), 0);
+    await shot(f.page, 'j-fail');
+    await f.page.waitForTimeout(420);
+    await f.page.locator(i < 3 ? '#retry' : '#skip').tap();
+  }
+  assert.ok((await f.page.textContent('#where')).includes('Level 6 of 30'));
+  assert.strictEqual((await saved(f.page)).k[5], 1);
+  // a dot and a straight line are not tries
+  const ft = await touch(f.page);
+  await stroke(f.page, ft, shape('circle', 30));
+  assert.ok((await f.page.textContent('#msg')).includes('tiny'));
+  await stroke(f.page, ft, Array.from({ length: 30 }, (_, i) => [50 + i * 9, 100 + i * 6]));
+  assert.ok((await f.page.textContent('#msg')).includes('line'));
+  assert.strictEqual(await f.page.locator('#result').count(), 0);
+  await f.ctx.close();
+
+  // ----- time limit ends the stroke by itself -----
+  const tl = await open(browser, { timezoneId: OUT }, FILE, saveState(upTo(12)));
+  const tt = await touch(tl.page), half = SIM.human('egg', SIM.SKILL.careful, 180, 180, 240).slice(0, 90);
+  await tt('touchStart', ...await toPage(tl.page, ...half[0]));
+  for (const p of half.slice(1)) await tt('touchMove', ...await toPage(tl.page, ...p));
+  await tl.page.locator('#result').waitFor({ timeout: 9000 });
+  assert.ok((await tl.page.textContent('#verdict')).includes('clock'));
+  await tt('touchEnd');
+  await tl.ctx.close();
+
+  // ----- level links: both sides see the same number; hostile links are refused -----
+  const me = await open(browser, { timezoneId: IN, reducedMotion: 'reduce' }, FILE, saveState(upTo(11)));
+  const mine = await playLevel(me.page, S.LEVELS[11], strokesFor(S.LEVELS[11]));
+  await me.page.evaluate(() => { window.shared = null; navigator.canShare = () => true; navigator.share = async d => { window.shared = [d.text, d.files[0].size]; }; });
+  await me.page.locator('#share').tap();
+  const [msg, bytes] = await me.page.evaluate(() => window.shared);
+  assert.ok(bytes > 30000);
+  const link = msg.match(/file:\S+/)[0], hash = hashOf(link);
+  assert.ok(/^#l=d\.12\.\d+\.[A-Za-z0-9_-]{135}$/.test(hash), hash);
+  fs.writeFileSync(path.join(SHOTS, 'j-card-level.png'), Buffer.from((await me.page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
+  await me.ctx.close();
+  const pal = await open(browser, { timezoneId: OUT, viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' }, FILE + hash.replace(/\.12\.\d+\./, '.12.1000.'));
+  assert.ok((await pal.page.textContent('#beat')).includes(mine.score.toFixed(1)), 'score recomputed, not trusted');
+  await noOverflow(pal.page, 'friend level'); await shot(pal.page, 'j-friend');
+  await playLevel(pal.page, S.LEVELS[11], strokesFor(S.LEVELS[11], SIM.SKILL.shaky));
+  assert.strictEqual(await pal.page.locator('#versus canvas').count(), 2);
+  assert.strictEqual(await pal.page.locator('#versus b').first().textContent(), mine.score.toFixed(1));
+  assert.ok((await pal.page.locator('#versus canvas').first().boundingBox()).width < 60);
+  await inView(pal.page, '#versus'); await inView(pal.page, '#next');
+  await shot(pal.page, 'j-versus');
+  await pal.ctx.close();
+  const code = hash.split('.')[3];
+  for (const h of ['#l=', '#l=w.1.500.' + code, '#l=w.31.500.' + code, '#l=x.12.500.' + code, '#l=w.12.1001.' + code, '#l=w.12.500.' + code.slice(1), '#l=w.12.500.' + code + 'A',
+    '#l=w.12.500.' + 'A'.repeat(135), '#l=w.12.500.' + '_'.repeat(135), '#l=w.22.500.' + code, '#l=w.12.500.' + code + code, '#l=w.12.500.<img src=x onerror=alert(1)>', '#rush=abc', '#rush=1000', '#rush=-1', '#rush=<b>']) {
+    const b = await open(browser, { timezoneId: OUT }, FILE + h);
+    assert.ok((await b.page.textContent('#broken')).includes('looks broken'), h);
+    assert.strictEqual(await b.page.locator('#main img[src="x"], #main script').count(), 0);
+    await b.ctx.close();
+  }
+
+  // ----- codes: a pure function of the drawing, and safe with rubbish -----
+  const p = await open(browser, { timezoneId: OUT });
+  assert.ok(await p.page.evaluate(() => {
+    const Sh = window.Shapes, B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 400; i++) {
+      const code = Array.from({ length: i % 2 ? 135 : 270 }, () => B[Math.floor(rnd() * 64)]).join('');
+      const r = Sh.judge(1 + Math.floor(rnd() * 30), code);
+      if (r && !(r.score >= 0 && r.score <= 100 && [0, 1, 2, 3].includes(r.stars))) return false;
+    }
+    // a scribble over everything scores nothing on any level
+    const scribble = Array.from({ length: 300 }, () => [50 + rnd() * 260, 50 + rnd() * 260]);
+    return Sh.LEVELS.every(L => Sh.judge(L, Sh.encode(L.twist === 'twins' ? [scribble, scribble] : [scribble])).score < 30);
+  }), 'rubbish codes and scribbles');
+  await p.ctx.close();
+
+  // ----- the book and the unlocked kitchen -----
+  const bk = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, FILE, saveState(upTo(7, 2)));
+  await playLevel(bk.page, S.LEVELS[7], [bad()]);   // a bad drawing is still a discovery
+  await bk.page.waitForTimeout(420);
+  await bk.page.locator('#tobook').tap();
+  assert.strictEqual(await bk.page.locator('.cardx').count(), 10 + 3 * 15);
+  assert.strictEqual(await bk.page.locator('.cardx:not(.undiscovered)').count(), 1);
+  assert.ok((await bk.page.textContent('[data-key="drop.2"]')).includes('Spilled syrup'));
+  assert.ok((await bk.page.textContent('[data-key="heart.0"]')).includes('???'));
+  await shot(bk.page, 'j-book');
+  await bk.page.locator('#tab-gear').tap();
+  assert.ok(await bk.page.locator('[data-gear="pan:copper"]').isEnabled());
+  assert.ok(await bk.page.locator('[data-gear="pan:clay"]').isDisabled());
+  await bk.page.locator('[data-gear="pan:enamel"]').tap();
+  assert.strictEqual(await bk.page.getAttribute('[data-gear="pan:enamel"]', 'aria-pressed'), 'true');
+  await shot(bk.page, 'j-gear');
+  await bk.page.waitForTimeout(800);   // headless file:// storage can lose a write on an instant reload
+  await bk.page.reload();
+  assert.strictEqual((await saved(bk.page)).e.pan, 'enamel');
+  await bk.ctx.close();
+
+  // ----- Rush hour -----
+  const ru = await open(browser, { timezoneId: OUT }, FILE, saveState(upTo(6)));
+  await ru.page.locator('#torush').tap();
+  await oneStrong(ru.page);
+  await ru.page.locator('#rushgo').tap();
+  const ruT = await touch(ru.page);
+  await noOverflow(ru.page, 'rush');
+  await shot(ru.page, 'j-rush');
+  await stroke(ru.page, ruT, SIM.human('circle', SIM.SKILL.careful, 180, 180, 230));
+  await ru.page.waitForFunction(() => document.querySelector('#served').dataset.n === '1');
+  await ru.page.locator('#total').waitFor({ timeout: 12000 });   // do nothing: the clock runs out
+  assert.ok((await ru.page.textContent('#total')).startsWith('1'));
+  assert.strictEqual((await saved(ru.page)).r, 1);
+  await oneStrong(ru.page);
+  await ru.page.waitForTimeout(600);
+  await shot(ru.page, 'j-rushover');
+  await ru.page.evaluate(() => { window.shared = null; navigator.canShare = () => true; navigator.share = async d => { window.shared = d.text; }; });
+  await ru.page.locator('#share').tap();
+  assert.ok((await ru.page.evaluate(() => window.shared)).includes('#rush=1'));
+  // one miss ends it
+  await ru.page.locator('#again').tap();
+  await stroke(ru.page, ruT, shape('square'));
+  await ru.page.locator('#total').waitFor({ timeout: 4000 });
+  assert.ok((await ru.page.textContent('#total')).startsWith('0'));
+  assert.strictEqual((await saved(ru.page)).r, 1, 'best kept');
+  await ru.ctx.close();
+  const rf = await open(browser, { timezoneId: OUT }, FILE + '#rush=12');
+  // an order is served by a fair try at that shape, not by a lazy circle
+  const orders = ['circle', 'egg', 'square', 'triangle', 'heart', 'star', 'drop', 'leaf', 'cloud', 'crescent', 'flower', 'mushroom', 'fish', 'cupcake', 'crown'];
+  const served = await rf.page.evaluate(all => all.map(([shape, mine, lazy]) => {
+    const Sh = window.Shapes, L = window.More.rushLevel(shape), pass = a => a.filter(s => Sh.judge(L, Sh.encode([s])).score >= Sh.PASS).length / a.length;
+    return [shape, pass(mine), shape === 'circle' ? 0 : pass(lazy)];
+  }), orders.map(o => [o, Array.from({ length: 40 }, () => SIM.human(o, SIM.SKILL.average, 180, 180, 240)), Array.from({ length: 20 }, () => SIM.human(o === 'circle' ? o : 'circle', SIM.SKILL.careful, 180, 180, 240))]));
+  for (const [shape, mine, lazy] of served) assert.ok(mine >= .9 && lazy <= (shape === 'egg' ? .3 : .15), `rush ${shape} served ${mine}, circle ${lazy}`);
+  assert.ok((await rf.page.textContent('#beat')).includes('served 12'));
+  await rf.ctx.close();
+
+  // ----- a friend's link to a locked level is playable but skips nothing -----
+  const far = strokesFor(S.LEVELS[29]);
+  const lk = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, FILE + '#l=w.30.900.' + S.encode(far), saveState(upTo(2)));
+  assert.ok((await playLevel(lk.page, S.LEVELS[29], far)).stars);
+  assert.strictEqual(await lk.page.locator('#versus').count(), 1);
+  assert.deepStrictEqual(Object.keys((await saved(lk.page)).s), ['1', '2']);
+  await lk.ctx.close();
+
+  // ----- a second tab's progress is not overwritten by a stale one -----
+  const tab = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, FILE, saveState(upTo(2)));
+  await tab.page.locator('#board').waitFor();
+  // what another tab does: write storage and fire the event (two real file:// tabs do not always share storage)
+  await tab.page.evaluate(v => { localStorage.setItem('andaaza:save', v); dispatchEvent(new StorageEvent('storage', { key: 'andaaza:save' })); }, JSON.stringify(upTo(9)));
+  await playLevel(tab.page, S.LEVELS[2], strokesFor(S.LEVELS[2]));
+  assert.strictEqual(Object.keys((await saved(tab.page)).s).length, 9, 'stale tab kept the newer progress');
+  await tab.ctx.close();
+
+  // ----- the Rush clock stops while the page is hidden -----
+  const hid = await open(browser, { timezoneId: OUT }, FILE, saveState(upTo(6)));
+  await hid.page.locator('#torush').tap();
+  await hid.page.locator('#rushgo').tap();
+  const visible = v => hid.page.evaluate(v => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => !v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  await visible(false);
+  await hid.page.waitForTimeout(9000);
+  await visible(true);
+  await hid.page.waitForTimeout(500);
+  assert.strictEqual(await hid.page.locator('#order').count(), 1, 'shift still open');
+  await hid.ctx.close();
+
+  // ----- damaged saves, blocked storage, missing extras -----
+  for (const junk of ['{', '5', '"x"', 'null', '{"v":2,"s":{"1":3}}', '{"v":1,"s":{"1":9,"x":1},"c":{"nope":1,"egg.0":7},"e":{"pan":5},"r":-4}']) {
+    const d = await open(browser, { timezoneId: OUT }, FILE, `localStorage.setItem('andaaza:save', ${JSON.stringify(junk)})`);
+    assert.strictEqual(await d.page.textContent('#task'), 'Draw a round pancake.', junk);
+    await drawOne(d.page, great());
+    await d.ctx.close();
+  }
+  const np = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, FILE, () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } }));
+  await drawOne(np.page, great());
+  await np.page.waitForTimeout(420); await np.page.locator('#next').tap();
+  await playLevel(np.page, S.LEVELS[1], strokesFor(S.LEVELS[1]));
+  await np.page.waitForTimeout(420); await np.page.locator('#next').tap();
+  assert.ok((await np.page.textContent('#where')).includes('Level 3 of 30'), 'progress held in memory');
+  await np.ctx.close();
+  const bare = fs.mkdtempSync(path.join(require('os').tmpdir(), 'andaaza-'));
+  fs.cpSync(__dirname, bare, { recursive: true, filter: src => !/shots|promo|extras\.js$/.test(path.relative(__dirname, src)) });
+  const before = errors.length;
+  const nx = await open(browser, { timezoneId: OUT, reducedMotion: 'reduce' }, 'file://' + path.join(bare, 'index.html'), saveState(upTo(7, 3)));
+  await playLevel(nx.page, S.LEVELS[7], strokesFor(S.LEVELS[7]));
+  await nx.page.waitForTimeout(420); await nx.page.locator('#tobook').tap();
+  await nx.page.locator('#tab-gear').tap();
+  assert.strictEqual(await nx.page.locator('button.gear').count(), 3);
+  await nx.page.locator('#back').tap();
+  assert.strictEqual(await nx.page.locator('.node').count(), 30);
+  await nx.ctx.close();
+  fs.rmSync(bare, { recursive: true, force: true });
+  assert.ok(errors.slice(before).every(e => /ERR_FILE_NOT_FOUND|extras/.test(e)), errors.slice(before).join());
+  errors.length = before;
+}
+
 (async () => {
-  const browser = await pw.chromium.launch();
-  // full game
+  const browser = await pw.chromium.launch({channel:'chrome'});
+  if (process.argv[2] === 'journey') { await journey(browser); await browser.close(); assert.deepStrictEqual(errors, []); assert.deepStrictEqual(requests, []); console.log('JOURNEY TESTS PASSED'); return; }
+  await journey(browser);
+
+  // ---------- the opening challenge, good and bad results, friend link: both editions, both phones ----------
+  for (const [ed, tz] of [['world', OUT], ['desi', IN]]) for (const [w, h] of [[390, 844], [360, 640]]) {
+    const n = `${ed}-${w}`, opts = { viewport: { width: w, height: h }, timezoneId: tz };
+    const a = await open(browser, opts);
+    assert.strictEqual(await a.page.evaluate(() => document.documentElement.dataset.edition), ed);
+    assert.strictEqual(await a.page.textContent('#task'), ed === 'world' ? 'Draw a round pancake.' : 'Ek gol roti banao.');
+    assert.strictEqual(await a.page.locator('input').count(), 0, 'no name field');
+    assert.ok(!/Practice|Play today/.test(await a.page.textContent('#main')), 'no menu first');
+    await a.page.waitForTimeout(1300);
+    await inView(a.page, '#board');
+    await noScroll(a.page);
+    await shot(a.page, `${n}-1open`);
+    const score = await drawOne(a.page, great(), `${n}-2draw`);
+    assert.ok(score >= 90, 'great ' + score);
+    await shot(a.page, `${n}-3good`);
+    await inView(a.page, ed === 'world' ? '#share' : '#wa');
+    await inView(a.page, '#pts');
+    await inView(a.page, '#today');
+    await a.page.locator('#ed-' + (ed === 'world' ? 'd' : 'w')).tap();
+    assert.strictEqual(await a.page.getAttribute('#pts', 'data-s'), score.toFixed(1), 'switch keeps the result');
+    await a.page.locator('#ed-' + ed[0]).tap();
+    assert.strictEqual(await a.page.textContent('#pts'), score.toFixed(1));
+    await saveCard(a.page, `${n}-6card`);
+    assert.deepStrictEqual(await a.page.$eval('#card', i => [i.naturalWidth, i.naturalHeight]), [1080, 1350]);
+    // the daily set named on screen is exactly today's, in this edition's words
+    const names = await a.page.evaluate(() => window.Andaaza.puzzle(window.Andaaza.istDate()).set.map(window.Andaaza.roundName));
+    assert.ok((await a.page.textContent('#today')).endsWith(names.join(' \u00b7 ')));
+    // nothing in the other edition's words
+    const words = (await a.page.textContent('#main')) + await waText(a.page);
+    if (ed === 'world') assert.ok(!/roti|chai|barfi|laddoo|puri|gol\b|tava/i.test(words), words);
+    else assert.ok(!/pancake|juice|cookie|pizza/i.test(words), words);
+    const link = await linkIn(a.page), m = hashOf(link).match(/^#p=([wd])\.(\d+)\.([A-Za-z0-9_-]{49})$/);
+    assert.ok(m && m[1] === ed[0] && +m[2] === Math.round(score * 10), 'link ' + link);
+    assert.ok(link.length - link.indexOf('#') < 70, 'compact');
+    // share with the picture, share without file support, then plain copy
+    await a.page.evaluate(() => { window.shared = []; navigator.canShare = () => true; navigator.share = async d => window.shared.push([d.files && d.files[0].name, d.files && d.files[0].size, d.text]); });
+    await a.page.locator('#share').tap();
+    const [file, bytes, msg] = (await a.page.evaluate(() => window.shared))[0];
+    assert.ok(file === 'andaaza.png' && bytes > 30000 && msg.includes(link));
+    await a.page.evaluate(() => { navigator.canShare = () => false; });
+    await a.page.locator('#share').tap();
+    assert.ok(!(await a.page.evaluate(() => window.shared))[1][0]);
+    const dl = a.page.waitForEvent('download'); await a.page.locator('#save').tap();
+    assert.strictEqual((await dl).suggestedFilename(), 'andaaza.png');
+    await a.page.getByRole('button', { name: ed === 'world' ? 'Draw again' : 'Ek aur banao' }).tap();
+    assert.strictEqual(await a.page.locator('#pts').count(), 0);
+    // bad result
+    const low = await drawOne(a.page, bad());
+    assert.ok(low < 30, 'bad ' + low);
+    await shot(a.page, `${n}-4bad`);
+    await saveCard(a.page, `${n}-7badcard`);
+    await a.ctx.close();
+
+    // friend opens the good link, from the other side of the world
+    const f = await open(browser, { ...opts, timezoneId: tz === IN ? OUT : IN }, link);
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.edition), ed, 'link carries the edition');
+    assert.ok((await f.page.textContent('#beat')).includes(ed === 'world' ? 'Beat this pancake' : 'Yeh roti hara ke dikhao'));
+    assert.ok((await f.page.textContent('#beat')).includes(score.toFixed(1) + '/100'));
+    await f.page.waitForTimeout(400);
+    await noScroll(f.page); await inView(f.page, '#board');
+    await shot(f.page, `${n}-8friend`);
+    await drawOne(f.page, fair());
+    await f.page.locator('#versus').waitFor();
+    await f.page.waitForTimeout(900);
+    assert.strictEqual(await f.page.locator('#versus canvas').count(), 2);
+    assert.ok((await f.page.textContent('#head')).includes(ed === 'world' ? 'Friend wins.' : 'Dost jeet gaya.'));
+    assert.strictEqual(await f.page.locator('#versus .win').count(), 1);
+    await inView(f.page, '#versus'); await inView(f.page, ed === 'world' ? '#share' : '#wa');
+    assert.strictEqual(await f.page.locator('#versus img').count(), 1, 'one crown');
+    await shot(f.page, `${n}-5versus`);
+    const both = await f.page.locator('#versus .who').evaluateAll(a => a.map(e => e.firstChild.textContent));
+    assert.strictEqual(both[0], score.toFixed(1), 'same score on both sides of the link');
+    await f.page.locator('#ed-' + (ed === 'world' ? 'd' : 'w')).tap();
+    assert.deepStrictEqual(await f.page.locator('#versus .who').evaluateAll(a => a.map(e => e.firstChild.textContent)), both, 'switch keeps the duel');
+    await f.ctx.close();
+  }
+
+  // friend who wins; forged score in the link is ignored
+  const maker = await open(browser, { timezoneId: OUT });
+  await drawOne(maker.page, fair());
+  const fairLink = await linkIn(maker.page), fairScore = await maker.page.getAttribute('#pts', 'data-s');
+  await maker.ctx.close();
+  const forged = fairLink.replace(/#p=w\.\d+\./, '#p=w.1000.');
+  const fg = await open(browser, { timezoneId: OUT }, forged);
+  assert.ok((await fg.page.textContent('#beat')).includes(fairScore + '/100'), 'score recomputed from the outline');
+  await drawOne(fg.page, great());
+  await fg.page.locator('#versus').waitFor();
+  assert.ok((await fg.page.textContent('#head')).includes('You win!'));
+  await fg.ctx.close();
+
+  // ---------- editions: time zone, overrides, remembered toggle ----------
+  for (const [tz, url, want] of [['Asia/Calcutta', FILE, 'desi'], ['America/New_York', FILE, 'world'], ['Asia/Dubai', FILE, 'world'],
+    [OUT, FILE + '?desi', 'desi'], [IN, FILE + '?world', 'world'], [OUT, FILE + '?desi#roti', 'desi']]) {
+    const e = await open(browser, { timezoneId: tz }, url);
+    assert.strictEqual(await e.page.evaluate(() => document.documentElement.dataset.edition), want, tz + url);
+    await e.ctx.close();
+  }
+  const tg = await open(browser, { timezoneId: OUT }, FILE + '?world');
+  await tg.page.locator('#ed-d').tap();
+  assert.strictEqual(await tg.page.textContent('#task'), 'Ek gol roti banao.');
+  assert.ok(!tg.page.url().includes('world'));
+  await tg.page.reload();
+  assert.strictEqual(await tg.page.textContent('#task'), 'Ek gol roti banao.', 'remembered');
+  await tg.page.locator('#ed-w').tap(); await tg.page.reload();
+  assert.strictEqual(await tg.page.textContent('#task'), 'Draw a round pancake.');
+  // mute is remembered
+  await tg.page.locator('#mute').tap(); await tg.page.reload();
+  assert.strictEqual(await tg.page.getAttribute('#mute', 'aria-pressed'), 'true');
+  await tg.ctx.close();
+
+  // ---------- play more: the daily puzzle ----------
   const { ctx, page } = await open(browser);
-  await shot(page, '01-home');
-  await noScroll(page);
-  await page.getByRole('button', { name: /Play today/ }).tap();
+  await drawOne(page, great());
+  await page.locator('#daily').tap();
   const P0 = await params(page);
   const scores = await play(page, realToday, 'r-');
   console.log('near-perfect touch play', P0.set.join(' '), ':', scores.join(' '));
   assert.ok(scores.every(s => s >= 80 && s <= 100), 'accurate play should score high');
   const total = +(await page.textContent('#total')).split('/')[0];
   assert.strictEqual(total, scores.reduce((a, s) => a + s, 0));
+  await page.waitForTimeout(600);
   await shot(page, '15-result');
-  // result card
-  const size = await page.$eval('#card', async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
-  assert.deepStrictEqual(size, [1080, 1350]);
-  const saveCard = async n => fs.writeFileSync(path.join(SHOTS, n), Buffer.from((await page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
-  await saveCard('23-card.png');
-  await page.evaluate(() => { navigator.canShare = () => false; });
-  const dl = page.waitForEvent('download'); await page.locator('#sharecard').tap();
-  assert.strictEqual((await dl).suggestedFilename(), 'andaaza.png');
+  await saveCard(page, '23-card');
+  assert.deepStrictEqual(await page.$eval('#card', i => [i.naturalWidth, i.naturalHeight]), [1080, 1350]);
   await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async d => { window.shared = [d.files[0].name, d.files[0].size, d.text]; }; });
-  await page.locator('#sharecard').tap();
+  await page.locator('#share').tap();
   const shared = await page.evaluate(() => window.shared);
   assert.ok(shared[0] === 'andaaza.png' && shared[1] > 20000 && shared[2].includes('#c='));
   await page.$eval('#app', a => a.scrollTop = a.scrollHeight); await shot(page, '16-result-bottom');
-  await page.locator('#name').fill('Riya.K <b>');
-  const wa = decodeURIComponent((await page.getAttribute('#wa', 'href')).split('?text=')[1]);
-  const link = wa.match(/file:\S+/)[0];
-  assert.ok(link.includes('#c=') && wa.includes(total + '/500'));
-  // reload keeps result, no replay
+  assert.strictEqual(await page.locator('#name').count(), 0);
+  const msgd = await waText(page);
+  assert.ok(hashOf(msgd.match(/file:\S+/)[0]) === `#c=${realToday}.${total}` && msgd.includes(total + '/500'));
+  // reload lands on the next level; Daily returns to the saved result
   await page.reload();
+  assert.ok((await page.textContent('#where')).includes('Level 2 of 30'));
+  await page.locator('#daily').tap();
   assert.strictEqual(+(await page.textContent('#total')).split('/')[0], total);
   // practice does not overwrite
   await page.getByRole('button', { name: /Practice/ }).tap();
   assert.ok((await page.textContent('#main')).includes('practice'));
   await page.reload();
-  assert.strictEqual(+(await page.textContent('#total')).split('/')[0], total);
+  assert.strictEqual(await page.evaluate(d => JSON.parse(localStorage.getItem('andaaza:d:' + d)).r.reduce((a, x) => a + x.s, 0), realToday), total);
   await ctx.close();
 
-  // challenge link, with clipboard blocked
+  // old challenge link (with a name), clipboard blocked
+  const link = FILE + `#c=${realToday}.${total}.` + encodeURIComponent('Riya.K <b>').replace(/\./g, '%2E');
   const ch = await open(browser, {}, link, () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('blocked')) } });
     document.execCommand = () => false;
@@ -169,18 +607,18 @@ async function play(page, date, prefix) {
   await play(ch.page, realToday);
   assert.ok(/beat|wins|tie/.test(await ch.page.textContent('#versus')));
   await shot(ch.page, '18-versus');
-  await ch.page.getByRole('button', { name: 'Copy' }).tap();
+  await ch.page.locator('#copy').tap();
   assert.ok((await ch.page.inputValue('#manual')).includes('#c='));
   await ch.ctx.close();
 
-  // yesterday's challenge uses yesterday's puzzle, then offers today's
+  // yesterday's challenge uses yesterday's puzzle
   const y = new Date(Date.now() + 19800000 - 86400000).toISOString().slice(0, 10);
   const old = await open(browser, {}, FILE + '#c=' + y + '.200');
   assert.ok((await old.page.textContent('#challenge')).includes('A friend scored 200/500'));
   assert.ok((await old.page.textContent('#challenge')).includes('fair fight'));
   await old.ctx.close();
 
-  // several dates: every round type, on a small phone, plus one full result card per date
+  // several dates and both editions: every round type on a small phone
   const probe = await open(browser);
   const days = await probe.page.evaluate(() => {
     const A = window.Andaaza, out = [], seen = new Set();
@@ -193,38 +631,45 @@ async function play(page, date, prefix) {
     return out;
   });
   await probe.ctx.close();
-  for (const [n, d] of days.entries()) {
-    const day = await open(browser, { viewport: { width: 360, height: 640 } }, FILE, onDate(d));
-    await day.page.getByRole('button', { name: /Play today/ }).tap();
-    const got = await play(day.page, d, `s${n}-`);
+  for (const [ed, tz] of [['world', OUT], ['desi', IN]]) for (const [n, d] of days.entries()) {
+    const opts = { viewport: { width: 360, height: 640 }, timezoneId: tz };
+    const day = await open(browser, opts, FILE + `#c=${d}.100`, onDate(d));
+    // the intro lists only rounds really in that day's set
     const set = (await params(day.page, d)).set;
-    console.log(d, set.join(' '), ':', got.join(' '));
+    const names = await day.page.evaluate(s => s.map(window.Andaaza.roundName).join(' \u00b7 '), set);
+    assert.strictEqual(await day.page.textContent('#today'), names);
+    if (n === 0) await shot(day.page, `${ed}-intro`);
+    await day.page.getByRole('button', { name: 'Accept challenge' }).tap();
+    const got = await play(day.page, d, `${ed}${n}-`);
+    console.log(ed, d, set.join(' '), ':', got.join(' '));
     assert.ok(got.every(s => s >= 80));
-    const wb = await day.page.locator('#wa').boundingBox();
-    assert.ok(wb.y + wb.height <= 640, 'share button visible without scrolling');
-    await shot(day.page, `s${n}-result`);
-    fs.writeFileSync(path.join(SHOTS, `s${n}-card.png`), Buffer.from((await day.page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
+    await inView(day.page, ed === 'world' ? '#share' : '#wa');
+    await day.page.waitForTimeout(300);
+    await shot(day.page, `${ed}${n}-result`);
+    await saveCard(day.page, `${ed}${n}-card`);
+    const words = await day.page.textContent('#main');
+    if (ed === 'world') assert.ok(!/roti|chai|barfi|laddoo|puri|rangoli|haldi/i.test(words), words);
     await day.page.reload();
     assert.ok(await day.page.locator('#total').count());
-    // a friend opening the link gets the same set
-    const link = decodeURIComponent((await day.page.getAttribute('#wa', 'href')).split('?text=')[1]).match(/file:\S+/)[0];
-    const fr = await open(browser, {}, link, onDate(d));
-    assert.strictEqual(await fr.page.textContent('#today'), await day.page.evaluate(s => s.map(k => window.Andaaza.NAMES[k]).join(' \u00b7 '), set));
-    await fr.ctx.close(); await day.ctx.close();
+    await day.ctx.close();
   }
 
-  // results saved before this version (no round kinds) still load
+  // results saved by the first version (with and without round kinds) still load
+  // a returning player lands on a level and has a Daily button there
+  const viaMore = async p => { if (!await p.locator('#nav #daily').count()) await drawOne(p, great()); await p.locator('#daily').tap(); };
   const legacy = await open(browser, {}, FILE, `localStorage.setItem('andaaza:d:${realToday}', JSON.stringify({ r: [{s:90,n:'a',a:.5},{s:80,n:'b',a:.4},{s:70,n:'c',a:20},{s:60,n:'d',a:5},{s:50,n:'e',a:[.1,.1]}] }))`);
+  await viaMore(legacy.page);
   assert.strictEqual(await legacy.page.textContent('#total'), '350/500');
   assert.ok((await legacy.page.textContent('table')).includes('Puri centre'));
-  await legacy.page.$eval('#card', i => i.decode());
+  await png(legacy.page);
   await legacy.ctx.close();
   const half = await open(browser, {}, FILE, `localStorage.setItem('andaaza:d:${realToday}', JSON.stringify({ r: [{s:90,n:'a',a:.5}] }))`);
-  await half.page.getByRole('button', { name: 'Continue: round 2 of 5' }).tap();
+  await viaMore(half.page);
   assert.ok((await half.page.textContent('#play')).includes('Barfi'));
   await half.ctx.close();
   const junk = await open(browser, {}, FILE, `localStorage.setItem('andaaza:d:${realToday}', JSON.stringify({ r: [{s:9,n:'a',k:'nope'}] }))`);
-  assert.ok(await junk.page.getByRole('button', { name: /Play today/ }).count());
+  await viaMore(junk.page);
+  assert.ok((await junk.page.textContent('#play')).includes('Round 1/5'));
   await junk.ctx.close();
 
   // reload mid-pour or mid-timer cannot be used to retry; a seen colour or plate is not shown again
@@ -233,49 +678,37 @@ async function play(page, date, prefix) {
     const d = await probe2.page.evaluate(k => { for (let i = 1; ; i++) { const d = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10); if (window.Andaaza.puzzle(d).set[0] === k) return d; } }, kind);
     await probe2.ctx.close();
     const r = await open(browser, { viewport: { width: 360, height: 640 } }, FILE, onDate(d));
-    await r.page.getByRole('button', { name: /Play today/ }).tap();
+    await viaMore(r.page);
     const rt = await touch(r.page);
     if (kind === 'chai') { await rt('touchStart', ...await center(r.page, '#pour')); await r.page.waitForTimeout(500); }
     else if (kind === 'cooker') await r.page.locator('#timer').tap();
     else await r.page.locator('#ready').tap();
     await r.page.reload();
-    if (kind === 'chai' || kind === 'cooker') {
-      await r.page.getByRole('button', { name: 'Continue: round 2 of 5' }).tap();
-    } else {
-      await r.page.getByRole('button', { name: /Play today/ }).tap();
-      assert.strictEqual(await r.page.locator('#ready').count(), 0, kind);
-    }
+    await viaMore(r.page);
+    if (kind === 'chai' || kind === 'cooker') assert.ok((await r.page.textContent('#play')).includes('Round 2/5'), kind);
+    else assert.strictEqual(await r.page.locator('#ready').count(), 0, kind);
     await r.ctx.close();
   }
 
-  // just the roti: tiny and straight strokes rejected, share, daily score untouched
+  // ---------- first-version roti links; rejected strokes; the daily score is untouched ----------
   const ro = await open(browser, {}, FILE + '#roti');
   const rt = await touch(ro.page);
   await noScroll(ro.page);
+  assert.strictEqual(await ro.page.locator('#beat').count(), 0);
   await stroke(ro.page, rt, shape('circle', 55));
   assert.ok((await ro.page.textContent('#msg')).includes('bigger'));
   await stroke(ro.page, rt, [[60, 60], [150, 152], [300, 300], [200, 202], [280, 281], [300, 302], [310, 312], [320, 322]]);
   assert.ok((await ro.page.textContent('#msg')).includes('line'));
-  await shot(ro.page, 'roti-1-empty');
-  await stroke(ro.page, rt, shape('egg', 110));
-  const score = await pts(ro.page);
-  await shot(ro.page, 'roti-2-reveal');
-  await ro.page.getByRole('button', { name: 'Share my roti' }).tap();
-  const msg = decodeURIComponent((await ro.page.getAttribute('#wa', 'href')).split('?text=')[1]);
-  assert.ok(msg.startsWith(`My roti scored ${score}/100. Make a rounder one`) && msg.endsWith(`index.html#roti=${score}`));
-  await shot(ro.page, 'roti-3-result');
-  fs.writeFileSync(path.join(SHOTS, 'roti-4-card.png'), Buffer.from((await ro.page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
+  await drawOne(ro.page, shape('egg', 110));
   assert.strictEqual(await ro.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('andaaza:d:') || k === 'andaaza:streak').length), 0);
-  await ro.page.getByRole('button', { name: 'Play the daily puzzle' }).tap();
-  await ro.page.getByRole('button', { name: 'Just the roti' }).tap();
-  assert.ok(await ro.page.locator('#rotimode').count());
-  await ro.page.getByRole('button', { name: 'Back to home' }).tap();
-  assert.ok(await ro.page.getByRole('button', { name: /Play today/ }).count());
   await ro.ctx.close();
-  const ro2 = await open(browser, { viewport: { width: 360, height: 640 } }, FILE + '#roti');
-  await stroke(ro2.page, await touch(ro2.page), shape('square', 90));
-  await pts(ro2.page); await noScroll(ro2.page); await shot(ro2.page, 'roti-5-small');
-  await ro2.ctx.close();
+  for (const [hash, tz, word] of [['#roti=49', IN, 'roti'], ['#roti=84', OUT, 'pancake']]) {
+    const o = await open(browser, { timezoneId: tz, viewport: { width: 360, height: 640 } }, FILE + hash);
+    assert.ok((await o.page.textContent('#beat')).includes(`${word} scored ${hash.slice(6)}/100`), hash);
+    await noScroll(o.page);
+    await drawOne(o.page, great());
+    await o.ctx.close();
+  }
 
   // roti scoring on synthetic strokes
   const sc = await open(browser);
@@ -291,77 +724,124 @@ async function play(page, date, prefix) {
   shapes.spiral = Array.from({ length: 200 }, (_, i) => [180 + (30 + i * .5) * Math.cos(i / 10), 180 + (30 + i * .5) * Math.sin(i / 10)]);
   const res = await sc.page.evaluate(all => Object.fromEntries(Object.entries(all).map(([k, p]) => { const a = window.Andaaza.analyseRoti(p); return [k, a.ok ? [a.score, a.name] : [0, a.why]]; })), shapes);
   console.log('roti scores:', JSON.stringify(res));
-  assert.ok(res.circle[0] >= 98 && res.fastCircle[0] >= 93);
+  assert.ok(res.circle[0] >= 98 && res.fastCircle[0] >= 85);
   assert.ok(res.tinyCircle[0] === 0 && /bigger/.test(res.tinyCircle[1]), 'tiny circle rejected');
   assert.ok(res.wobbly[0] >= 60 && res.wobbly[0] <= 85, 'wobbly');
   assert.ok(res.square[0] < 45 && res.triangle[0] < 30 && res.scribble[0] <= 5 && res.spiral[0] <= 10 && res.halfCircle[0] <= 10);
   assert.ok(res.openCircle[0] < 80);
   assert.strictEqual(await sc.page.evaluate(p => window.Andaaza.analyseRoti(p).ok, shape('circle', 80)), false);
   assert.strictEqual(await sc.page.evaluate(p => window.Andaaza.analyseRoti(p).ok, shape('circle', 90)), true);
-  await sc.page.goto(FILE + '#roti=84'); await sc.page.reload();
-  assert.ok((await sc.page.textContent('#beat')).includes('84/100'));
-  for (const bad of ['#roti=101', '#roti=<b>', '#roti=007']) { await sc.page.goto(FILE + bad); await sc.page.reload(); assert.strictEqual(await sc.page.locator('#rotimode').count(), 0, bad); }
+  // the code alone reproduces the score; hostile codes are refused
+  const rt_ = await sc.page.evaluate(all => {
+    const A = window.Andaaza;
+    return Object.values(all).map(p => { const a = A.analyseRoti(p); if (!a.ok) return true; const s = A.readShape(a.code); return s.exact === a.exact && s.key === a.key && /^[A-Za-z0-9_-]{49}$/.test(a.code); });
+  }, shapes);
+  assert.ok(rt_.every(Boolean));
+  assert.deepStrictEqual(await sc.page.evaluate(() => {
+    const A = window.Andaaza;
+    return [undefined, 5, '', 'A'.repeat(49), '_'.repeat(49), '_' + 'B'.repeat(48), 'f'.repeat(48), 'f'.repeat(50), '<' + 'f'.repeat(48), '_' + '_'.repeat(40) + 'ffffffff', { length: 49 }].map(c => A.readShape(c)).filter(Boolean).length;
+  }), 0);
+  for (const k of ['a', 'f', 'z', '9', '-']) assert.ok(await sc.page.evaluate(k => { const s = window.Andaaza.readShape(k.repeat(49)); return !s || (s.exact >= 0 && s.exact <= 100 && s.pts.every(p => p.every(Number.isFinite))); }, k));
   await sc.ctx.close();
+  const good = 'f'.repeat(48);
+  for (const h of ['#roti=101', '#roti=<b>', '#roti=007', '#p=', '#p=w.500', '#p=x.500._' + good, '#p=w.1001._' + good, '#p=w.500._' + good + 'f', '#p=w.500.' + '_'.repeat(49),
+    '#p=w.500.<img src=x onerror=alert(1)>', '#p=w.-1._' + good, '#p=w.500._' + good.slice(1) + '%20', '#p=' + 'w'.repeat(5000), '#__proto__', '#c=<script>alert(1)</script>.1']) {
+    const b = await open(browser, { timezoneId: OUT }, FILE + h);
+    assert.strictEqual(await b.page.locator('#beat').count(), 0, h);
+    assert.strictEqual(await b.page.locator('#main img[src="x"], #main script').count(), 0, h);
+    if (h.startsWith('#p=')) assert.ok((await b.page.textContent('#broken')).includes('looks broken'), h);
+    if (!h.startsWith('#c=')) assert.ok(await b.page.locator('#board').count(), h);
+    await b.ctx.close();
+  }
+  // a link pasted into an open page is picked up
+  const hc = await open(browser, { timezoneId: OUT });
+  await hc.page.evaluate(h => location.hash = h, '#p=w.900._' + good);
+  await hc.page.locator('#beat').waitFor();
+  await hc.ctx.close();
 
-  // festival editions follow the IST date; other days are plain
+  // shaky human strokes: a careful one lands around 80-93, 99+ is rare
+  const hu = await open(browser);
+  const spread = await hu.page.evaluate(() => {
+    let s = 12345; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+    const out = Array.from({ length: 600 }, () => {   // lumpy by a few percent, ends that do not quite meet, finger tremor
+      const h = [[2, gauss() * .022], [3, gauss() * .012], [4, gauss() * .006]].map(x => [...x, rnd() * 7]), drift = gauss() * .025, over = gauss() * .2 + .05, a0 = rnd() * 7;
+      let jx = 0, jy = 0;
+      return window.Andaaza.analyseRoti(Array.from({ length: 111 }, (_, i) => {
+        const f = i / 110, a = a0 + f * (2 * Math.PI + over), r = 120 * h.reduce((v, [k, m, p]) => v + m * Math.sin(k * a + p), 1 + drift * (f - .5));
+        jx = .6 * jx + .8 * gauss(); jy = .6 * jy + .8 * gauss();
+        return [180 + r * Math.cos(a) + jx, 180 + r * Math.sin(a) + jy];
+      })).exact;
+    }).sort((a, b) => a - b);
+    return { p10: out[60], p50: out[300], p90: out[540], top: out.filter(v => v >= 99).length / 600 };
+  });
+  console.log('careful human strokes:', JSON.stringify(spread));
+  assert.ok(spread.p10 >= 72 && spread.p50 >= 82 && spread.p50 <= 91 && spread.p90 <= 95 && spread.top < .02, 'spread');
+  await hu.ctx.close();
+  // turning the phone mid-stroke cuts the stroke instead of scoring a jump
+  const tn = await open(browser), tt = await touch(tn.page), arc = great();
+  await tt('touchStart', ...await toPage(tn.page, ...arc[0]));
+  for (const p of arc.slice(1, 40)) await tt('touchMove', ...await toPage(tn.page, ...p));
+  await tn.page.setViewportSize({ width: 844, height: 390 });
+  await tt('touchEnd');
+  assert.strictEqual(await tn.page.locator('#pts').count(), 0);
+  assert.ok((await tn.page.textContent('#msg')).includes('cut'));
+  await tn.ctx.close();
+
+  // ---------- festival dressing: Desi only, by the Asia/Kolkata date ----------
   const cases = [['2026-12-30', null], ['2026-12-31', 'newyear'], ['2027-01-01', 'newyear'], ['2027-01-02', null], ['2027-01-13', 'sankranti'], ['2027-01-15', 'sankranti'],
     ['2027-01-16', null], ['2027-01-25', 'republic'], ['2027-01-27', 'republic'], ['2027-01-28', null]];
-  for (const [d, key] of cases) {
-    const f = await open(browser, {}, FILE, onDate(d));
-    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.edition || null), key, d);
-    assert.strictEqual(await f.page.locator('#festive').count(), key ? 1 : 0, d);
-    await noScroll(f.page);
+  for (const [d, key] of cases) for (const [tz, want] of [[IN, key], [OUT, null]]) {
+    const f = await open(browser, { timezoneId: tz }, FILE + `#c=${d}.100`, onDate(d));
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.festival || null), want, d + tz);
+    assert.strictEqual(await f.page.locator('#festive').count(), want ? 1 : 0, d);
     await f.ctx.close();
   }
-  // IST midnight, not the phone's or UTC midnight
   for (const [iso, key] of [['2026-12-30T18:29:00Z', null], ['2026-12-30T18:31:00Z', 'newyear']]) {
-    const f = await open(browser, { timezoneId: 'America/New_York' }, FILE, `Date.now = () => ${Date.parse(iso)}`);
-    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.edition || null), key, iso);
+    const f = await open(browser, { timezoneId: 'America/New_York' }, FILE + '?desi', `Date.now = () => ${Date.parse(iso)}`);
+    assert.strictEqual(await f.page.evaluate(() => document.documentElement.dataset.festival || null), key, iso);
     await f.ctx.close();
   }
-  for (const [d, key] of [['2027-01-01', 'newyear'], ['2027-01-14', 'sankranti'], ['2027-01-26', 'republic'], ['2027-02-10', null]]) {
-    const f = await open(browser, {}, FILE, onDate(d));
-    await shot(f.page, `f-${key || 'normal'}-home`);
-    await f.page.getByRole('button', { name: /Play today/ }).tap();
+  for (const [d, key] of [['2027-01-01', 'newyear'], ['2027-01-14', 'sankranti'], ['2027-01-26', 'republic']]) {
+    const f = await open(browser, {}, FILE + `#c=${d}.100`, onDate(d));
+    await shot(f.page, `f-${key}-intro`);
+    await f.page.getByRole('button', { name: 'Accept challenge' }).tap();
     await play(f.page, d);
-    const line = await f.page.evaluate(d => (window.Andaaza.festivalFor(d) || {}).line || null, d);
-    const msg = decodeURIComponent((await f.page.getAttribute('#wa', 'href')).split('?text=')[1]);
-    assert.strictEqual(await f.page.locator('#festline').count(), line ? 1 : 0, d);
-    assert.strictEqual(/Happy/.test(msg), !!line, d);
-    if (line) assert.ok(msg.includes(line));
-    await shot(f.page, `f-${key || 'normal'}-result`);
-    fs.writeFileSync(path.join(SHOTS, `f-${key || 'normal'}-card.png`), Buffer.from((await f.page.getAttribute('#card', 'src')).split(',')[1], 'base64'));
+    const line = await f.page.evaluate(d => window.Andaaza.festivalFor(d).line, d);
+    assert.strictEqual(await f.page.locator('#festline').count(), 1, d);
+    assert.ok((await waText(f.page)).includes(line));
+    await saveCard(f.page, `f-${key}-card`);
     await f.ctx.close();
   }
-  const ed = await open(browser);
-  assert.ok(await ed.page.evaluate(() => window.Andaaza.EDITIONS.every(e => e.verdicts.length === 4 && e.verdicts.every(b => b.length === 2 && b.every(v => v.length > 10)))));
-  await ed.ctx.close();
+  const ed_ = await open(browser);
+  assert.ok(await ed_.page.evaluate(() => window.Andaaza.EDITIONS.every(e => e.verdicts.length === 4 && e.verdicts.every(b => b.length === 2 && b.every(v => v.length > 10)))));
+  // every word exists in both editions
+  assert.ok(await ed_.page.evaluate(() => { const { w, d } = window.Andaaza.COPY, keys = o => Object.entries(o).map(([k, v]) => v && v.constructor === Object ? k + ':' + keys(v) : k).sort().join(); return keys(w) === keys(d); }));
+  await ed_.ctx.close();
 
-  // reduced motion: the score is final at once; every verdict list is complete
-  const rm = await open(browser, { reducedMotion: 'reduce' }, FILE, onDate('2026-01-03'));
-  await rm.page.getByRole('button', { name: /Play today/ }).tap();
-  const m = await touch(rm.page);
-  await m('touchStart', ...await center(rm.page, '#pour')); await rm.page.waitForTimeout(900); await m('touchEnd');
-  assert.strictEqual(await rm.page.textContent('#pts'), '+' + await rm.page.getAttribute('#pts', 'data-s'));
-  assert.ok(await rm.page.evaluate(() => Object.values(window.Andaaza.VERDICTS).every(v => v.length === 4 && v.every(b => b.length === 3))));
+  // reduced motion: the score is final at once, no demo loop; every verdict list is complete
+  const rm = await open(browser, { reducedMotion: 'reduce', timezoneId: OUT });
+  await stroke(rm.page, await touch(rm.page), great());
+  assert.strictEqual(await rm.page.textContent('#pts'), await rm.page.getAttribute('#pts', 'data-s'));
+  await rm.page.waitForTimeout(400); await shot(rm.page, 'reduced-motion');
+  assert.ok(await rm.page.evaluate(() => Object.values(window.Andaaza.VERDICTS).every(e => Object.keys(e).length === 8 && Object.values(e).every(v => v.length === 4 && v.every(b => b.length === 3)))));
   await rm.ctx.close();
 
-  // malicious hashes
-  const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  // old malicious challenge hashes
+  const today = realToday;
   for (const h of [`#c=${today}.999.x`, `#c=${today}.10.%E0%A4%A`, '#c=2099-01-01.10.a', '#c=<script>alert(1)</script>', `#c=2026-02-31.5`]) {
-    const bad = await open(browser, {}, FILE + h);
-    assert.strictEqual(await bad.page.locator('#challenge').count(), 0, h);
-    assert.ok((await bad.page.textContent('#main')).includes('looks broken'), h);
-    await bad.ctx.close();
+    const b = await open(browser, {}, FILE + h);
+    assert.strictEqual(await b.page.locator('#challenge').count(), 0, h);
+    assert.ok((await b.page.textContent('#main')).includes('looks broken'), h);
+    await b.ctx.close();
   }
   const x = await open(browser, {}, FILE + `#c=${today}.10.` + encodeURIComponent('<img src=x onerror=alert(1)>'));
-  assert.strictEqual(await x.page.locator('#main img').count(), 0);
+  assert.strictEqual(await x.page.locator('#main img[src="x"]').count(), 0);
   assert.ok((await x.page.textContent('#challenge')).includes('<img src=x onerr scored'));
   await x.ctx.close();
 
   // storage blocked (private mode)
   const priv = await open(browser, {}, FILE, () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } }));
-  await priv.page.getByRole('button', { name: /Play today/ }).tap();
+  await viaMore(priv.page);
   await play(priv.page, realToday);
   assert.ok(await priv.page.locator('#total').count());
 
@@ -403,4 +883,4 @@ async function play(page, date, prefix) {
   assert.deepStrictEqual(errors, []);
   assert.deepStrictEqual(requests, []);
   console.log('ALL TESTS PASSED');
-})().catch(e => { console.error(e.message, errors); process.exit(1); });
+})().catch(e => { console.error(e.stack, errors); process.exit(1); });

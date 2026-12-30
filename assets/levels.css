@@ -1,0 +1,74 @@
+/* Kitchen Journey, book and rush */
+.stars{display:flex;gap:2px;justify-content:center;font-size:30px;line-height:1;letter-spacing:1px}
+.stars i{font-style:normal;color:rgba(74,37,18,.55);-webkit-text-stroke:2px #fff6e4;paint-order:stroke fill;text-shadow:0 3px 6px rgba(0,0,0,.35)}
+.stars i.on{color:#ffc22e;-webkit-text-stroke:3px #7a3f1d;animation:pop .5s var(--d,0s) cubic-bezier(.2,1.8,.5,1) both}
+.stage .stars{position:absolute;left:0;right:0;top:-6px;pointer-events:none;font-size:30px;z-index:2}
+.chips{display:flex;gap:7px;justify-content:center}
+button.b.chip,button.b.plain.chip{font-size:14px;min-height:40px;padding:6px 8px;width:auto;flex:1 1 0;box-shadow:0 3px 0 #b5742f,0 5px 9px rgba(60,25,6,.22),inset 0 2px 0 #fff;line-height:1.05}
+button.b.chip:active{transform:translateY(3px);box-shadow:0 0 0 #b5742f}
+button.b.chip:disabled{opacity:.6}
+.lvtop{display:flex;align-items:center;gap:8px;min-height:40px}
+.lvtop .where{flex:1;min-width:0;color:var(--cream);font-weight:800;line-height:1.1;text-shadow:0 2px 0 var(--brown),0 2px 8px rgba(0,0,0,.5);font-size:15px}
+.lvtop .where span{display:block;font-size:12px;font-weight:600}
+.lvtop button.b.chip{flex:0 0 auto}
+.ask{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 12px}
+.ask>div{flex:1;min-width:0}
+.ask h2,.ask h2#task,.order h2#task{font-size:20px;line-height:1.1;color:var(--ink);text-shadow:none}
+.ask .twist{color:var(--rani);font-weight:800;font-size:14px;line-height:1.15;margin-top:2px}
+.ask canvas{width:60px;height:60px;flex:none}
+.resulthead .scoreline b{font-size:clamp(40px,12.5vw,52px)}
+.resulthead .tag{font-size:17px}
+.resulthead .joke{margin-top:5px;font-size:15px}
+.news{background:linear-gradient(#fff3b8,#ffd96a);border-radius:14px;padding:5px 10px;font-weight:800;font-size:14px;box-shadow:0 3px 0 #a95a0c}
+.duel{display:flex;gap:8px;align-items:center;justify-content:center;padding:5px 10px}
+.duel canvas{width:52px;height:52px;flex:none}
+.duel b{font-size:19px;line-height:1}
+.duel span{display:block;font-size:12px;color:var(--soft)}
+.duel h2{flex:1;font-size:17px;line-height:1.1}
+
+#map{display:flex!important;flex-direction:column;gap:12px}
+.mapbar{display:flex;align-items:center;gap:8px}
+.total-stars{font-weight:800;color:var(--cream);text-shadow:0 2px 0 var(--brown);font-size:20px;white-space:nowrap}
+.total-stars i{font-style:normal;color:#ffd23f}
+.kitchen{position:relative;border-radius:24px;overflow:hidden;height:318px;box-shadow:0 6px 0 rgba(122,63,29,.55),0 12px 20px rgba(48,18,3,.4);background:#8a5530;flex:none}
+.kitchen>canvas,.kitchen>svg{position:absolute;inset:0;width:100%;height:100%}
+.kitchen h2{position:absolute;left:10px;top:9px;right:10px;font-size:17px;background:rgba(255,246,228,.94);border-radius:99px;padding:3px 10px;box-shadow:0 3px 0 rgba(122,63,29,.5)}
+.node{position:absolute;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;border:4px solid #fff6e4;background:linear-gradient(#ffd96a,#f59d16);color:var(--ink);font:800 21px/1 "Baloo 2",ui-rounded,system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 0 rgba(90,40,8,.8),0 8px 12px rgba(0,0,0,.35);display:grid;place-items:center;padding:0}
+.node canvas{width:40px;height:40px;display:block}
+.node .n{position:absolute;top:-9px;left:-9px;background:#4a2512;color:#fff6e4;border-radius:99px;font-size:12px;min-width:22px;padding:3px 5px}
+.node .stars{position:absolute;bottom:-19px;left:-10px;right:-10px;font-size:18px;gap:0}
+.node .stars i{-webkit-text-stroke:3px #4a2512;color:#f3e3c4}
+.node .stars i.on{color:#ffd23f;animation:none}
+.node.boss{width:76px;height:76px;margin:-38px 0 0 -38px}
+.node.boss canvas{width:50px;height:50px}
+.node.locked{background:linear-gradient(#cbbba6,#9c8a75);cursor:default;filter:saturate(.6)}
+.node.skipped{background:linear-gradient(#fffdf6,#ffe9bd)}
+.node.now{animation:pulse 1.3s ease-in-out infinite;border-color:#7be08f}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.mapplay{position:sticky;bottom:6px;z-index:3;flex:none}
+
+.tabs{display:flex;gap:8px}
+.tabs button.b{flex:1}
+.tabs button.b.plain[aria-pressed=true]{background:linear-gradient(#7a3f1d,#5a2a10);color:#fff6e4}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cardx{background:linear-gradient(#fffdf6,#ffefd0);border-radius:14px;padding:5px 4px 7px;box-shadow:0 4px 0 rgba(122,63,29,.55);font-size:12px;line-height:1.1;font-weight:800;min-width:0}
+.cardx canvas{display:block;width:100%;aspect-ratio:1;border-radius:10px}
+.cardx span{display:block;font-weight:600;color:var(--soft);font-size:11px;line-height:1.15;margin-top:2px}
+.cardx.undiscovered{background:linear-gradient(#e9dcc3,#d8c6a6)}
+button.gear{border:0;font-family:inherit;color:var(--ink);cursor:pointer}
+button.gear[aria-pressed=true]{outline:4px solid var(--leaf);outline-offset:-1px}
+button.gear:disabled{cursor:default;color:var(--ink)}
+button.gear:disabled canvas{filter:grayscale(.9) brightness(.75)}
+.shelfname{color:var(--cream);text-shadow:0 2px 0 var(--brown);font-weight:800;text-align:left;font-size:18px}
+.order{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 12px}
+.order canvas{width:56px;height:56px;flex:none}
+.order h2{flex:1;font-size:18px;line-height:1.1}
+.timebar{height:12px;border-radius:9px;background:rgba(74,37,18,.45);overflow:hidden;flex:none;box-shadow:inset 0 2px 3px rgba(0,0,0,.3)}
+.timebar i{display:block;height:100%;width:100%;background:linear-gradient(#7be08f,#2f9e58);transform-origin:left}
+.timebar i.low{background:linear-gradient(#ff8fb4,#d8336b)}
+a.btn.plain{background:linear-gradient(#fffdf6,#ffe9bd);box-shadow:0 5px 0 #b5742f,0 9px 14px rgba(60,25,6,.25),inset 0 2px 0 #fff;font-size:17px;min-height:46px;padding:10px}
+@media (max-height:700px){button.b.chip,button.b.plain.chip{min-height:40px;font-size:13px;padding:3px 6px}.acts a.btn.plain,.acts button.b.plain:not(.chip){min-height:38px;padding:6px}.acts #today{font-size:12px}.stage .stars{font-size:25px}}
+#versus.duel canvas{width:52px;height:52px;flex:none;box-shadow:none;border-radius:13px}
+#versus.duel h2{min-width:0;text-align:center}
+@media (max-height:700px){.stage .stars{top:0}}
+@media (max-height:700px){.acts .gift{display:none}}
