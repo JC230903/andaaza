@@ -156,8 +156,10 @@ const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('andaa
 const oneStrong = async page => assert.strictEqual(await page.locator('#app button.b:not(.plain):visible, #app a.btn:not(.plain):not(.hide):visible').count(), 1, 'one strong button');
 const noOverflow = async (page, what) => { const o = await page.$eval('#app', a => a.scrollHeight - a.clientHeight); assert.ok(o <= 1, what + ' scrolls by ' + o); };
 // a careful thumb's strokes for a level
+// each point is a slow round trip on a busy machine: a thumb on the clock or a turning pan must still take about 2 s
+const brisk = (pts, twist) => twist === 'time' || twist === 'turn' ? pts.filter((p, i) => i % 3 === 0 || i === pts.length - 1) : pts;
 function strokesFor(L, skill = SIM.SKILL.careful) {
-  const t = L.twist, make = (x, y, size) => SIM.human(L.shape, skill, x, y, size);
+  const t = L.twist, make = (x, y, size) => brisk(SIM.human(L.shape, skill, x, y, size), t);
   if (t === 'twins') return [make(180, 180, 135), make(180, 180, 135)];
   if (t === 'ring') return [make(180, 182, 236)];
   if (t === 'avoid') return [make(180, L.shape === 'circle' ? 180 : 178, L.shape === 'circle' ? 215 : 255)];
@@ -194,7 +196,7 @@ async function journey(browser) {
     assert.strictEqual(await a.page.textContent('#next'), 'Next level');
     assert.strictEqual(await a.page.textContent('#share'), 'Challenge a friend');
     assert.ok((await a.page.locator('#next').boundingBox()).y < (await a.page.locator('#share').boundingBox()).y);
-    for (const sel of ['#next', '#share', '#pts', '#today']) await inView(a.page, sel);
+    for (const sel of ['#next', '#share', '#pts', '#special']) await inView(a.page, sel);
     assert.strictEqual(await a.page.getAttribute('#stars', 'data-stars'), '3');
     await a.page.locator('#next').tap();
     assert.ok((await a.page.textContent('#where')).includes('Level 2 of 30'));
@@ -235,7 +237,7 @@ async function journey(browser) {
   assert.strictEqual(await j.page.locator('.node:disabled').count(), 0);
   await oneStrong(j.page);
   await shot(j.page, 'j-map-done');
-  await j.page.waitForTimeout(800);
+  await j.page.waitForTimeout(2500);   // let file:// storage settle
   await j.page.reload();
   assert.strictEqual(await j.page.locator('.node').count(), 30, 'all done: land on the map');
   await j.ctx.close();
@@ -345,7 +347,7 @@ async function journey(browser) {
   await bk.page.locator('[data-gear="pan:enamel"]').tap();
   assert.strictEqual(await bk.page.getAttribute('[data-gear="pan:enamel"]', 'aria-pressed'), 'true');
   await shot(bk.page, 'j-gear');
-  await bk.page.waitForTimeout(800);   // headless file:// storage can lose a write on an instant reload
+  await bk.page.waitForTimeout(2500);   // headless file:// storage can lose a write on a quick reload
   await bk.page.reload();
   assert.strictEqual((await saved(bk.page)).e.pan, 'enamel');
   await bk.ctx.close();
@@ -382,7 +384,7 @@ async function journey(browser) {
   const served = await rf.page.evaluate(all => all.map(([shape, mine, lazy]) => {
     const Sh = window.Shapes, L = window.More.rushLevel(shape), pass = a => a.filter(s => Sh.judge(L, Sh.encode([s])).score >= Sh.PASS).length / a.length;
     return [shape, pass(mine), shape === 'circle' ? 0 : pass(lazy)];
-  }), orders.map(o => [o, Array.from({ length: 40 }, () => SIM.human(o, SIM.SKILL.average, 180, 180, 240)), Array.from({ length: 20 }, () => SIM.human(o === 'circle' ? o : 'circle', SIM.SKILL.careful, 180, 180, 240))]));
+  }), orders.map(o => [o, Array.from({ length: 200 }, () => SIM.human(o, SIM.SKILL.average, 180, 180, 240)), Array.from({ length: 20 }, () => SIM.human(o === 'circle' ? o : 'circle', SIM.SKILL.careful, 180, 180, 240))]));
   for (const [shape, mine, lazy] of served) assert.ok(mine >= .9 && lazy <= (shape === 'egg' ? .3 : .15), `rush ${shape} served ${mine}, circle ${lazy}`);
   assert.ok((await rf.page.textContent('#beat')).includes('served 12'));
   await rf.ctx.close();
@@ -446,10 +448,256 @@ async function journey(browser) {
   errors.length = before;
 }
 
+// ---------- Today's special: the order, the stamp calendar, friend links and phone Back ----------
+async function daily(browser) {
+  SIM.specials();
+  const DAY0 = '2026-12-30', plain = { timezoneId: IN, reducedMotion: 'reduce' }, small = { viewport: { width: 360, height: 640 } };
+  const orderOf = (page, d) => page.evaluate(d => { const o = window.Daily.orderFor(d); return { id: o.item.id, twist: o.twist, level: o.level, name: o.item.name, tricky: o.item.level === 'tricky' }; }, d);
+  const drawFor = (o, skill = SIM.SKILL.careful) => brisk(SIM.human('sp:' + o.id, skill, 180, 180, o.twist === 'size' ? S.WIDTH : 240), o.twist);
+  const codeFor = o => SIM.S.encode([drawFor(o)]);
+  async function drawSpecial(page, pts_, twist) {
+    const t = await touch(page);
+    await page.locator('#specialresult, #play, #special #board, #special').first().waitFor();
+    if (twist === 'memory') await page.waitForFunction(() => document.querySelector('#msg').textContent === 'Now draw it.');
+    await stroke(page, t, pts_);
+    await page.locator('#result').waitFor();
+    await page.waitForTimeout(450);
+    return +(await page.getAttribute('#pts', 'data-s'));
+  }
+  const days = n => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 11, 1) + i * 864e5).toISOString().slice(0, 10));
+  const fits = async (page, what, sels) => { await noOverflow(page, what); for (const s of sels) await inView(page, s); };
+
+  // ----- one order a date: no repeat inside 31 days, plain Mondays, gentle tricky shapes, the local date -----
+  const p = await open(browser, { ...plain, timezoneId: OUT }, FILE, onDate(DAY0));
+  assert.strictEqual(await p.page.evaluate(() => window.Daily.ITEMS.length), 31);
+  const year = await p.page.evaluate(all => all.map(d => { const o = window.Daily.orderFor(d); return [o.item.id, o.twist, o.item.level, new Date(d + 'T00:00Z').getUTCDay()]; }), days(400));
+  year.forEach(([id], i) => i >= 30 && assert.strictEqual(new Set(year.slice(i - 30, i + 1).map(x => x[0])).size, 31, 'no repeat in 31 days'));
+  assert.ok(year.every(([, tw, level, day]) => (day !== 1 || !tw) && (level !== 'tricky' || tw === '' || tw === 'size')), 'Mondays plain, tricky shapes gentle');
+  assert.ok(year.filter(x => x[3] === 0).every(x => x[1]), 'every Sunday has a twist');
+  const same = await open(browser, plain, FILE, onDate(DAY0));
+  for (const d of days(10)) assert.deepStrictEqual(await orderOf(same.page, d), await orderOf(p.page, d), 'same for everyone');
+  await same.ctx.close(); await p.ctx.close();
+  const east = await open(browser, { ...plain, timezoneId: 'Pacific/Pago_Pago' }, FILE, onDate(DAY0));
+  assert.strictEqual(await east.page.evaluate(() => window.Daily.today()), '2026-12-29', 'the player\u2019s own date');
+  await east.ctx.close();
+
+  // ----- place: nothing on a first visit, a card after the first result and on every return -----
+  for (const [ed, tz, size] of [['world', OUT, {}], ['desi', IN, small]]) {
+    const a = await open(browser, { ...plain, ...size, timezoneId: tz }, FILE, onDate(DAY0));
+    assert.strictEqual(await a.page.locator('#special').count(), 0, 'first visit is just the pancake');
+    await drawOne(a.page, great());
+    for (const s of ['#next', '#special']) await inView(a.page, s);
+    assert.strictEqual(await a.page.locator('#special .newmark').count(), 1);
+    await oneStrong(a.page);
+    await shot(a.page, `d-${ed}-first`);
+    await a.page.waitForTimeout(2500);   // as above: let file:// storage settle
+    await a.page.reload();
+    await fits(a.page, 'level with card ' + ed, ['#special', '#board', '#daily', '#tocal']);
+    await shot(a.page, `d-${ed}-level`);
+    for (const s of ['#special', '#daily', '#tocal', '#tomap']) assert.ok((await a.page.locator(s).boundingBox()).height >= 39.5, s + ' 40px');
+    await a.page.locator('#tomap').tap();
+    await inView(a.page, '#special');
+    await shot(a.page, `d-${ed}-map`);
+
+    // ----- the order, its stamp, and tomorrow -----
+    const o = await orderOf(a.page, DAY0);
+    await a.page.locator('#special').tap();
+    await fits(a.page, 'order ' + ed, ['#board', '#task']);
+    await shot(a.page, `d-${ed}-order`);
+    const t0 = Date.now(), mine = await drawSpecial(a.page, drawFor(o), o.twist);
+    assert.ok(Date.now() - t0 < 20000 && mine >= 50, `${o.id} ${mine}`);
+    await fits(a.page, 'special result ' + ed, ['#result', '#tom', ed === 'world' ? '#share' : '#wa', '#retry', '#next']);
+    await oneStrong(a.page);
+    assert.strictEqual(await a.page.locator('#tom canvas').count(), 1);
+    assert.ok(/\d\d:\d\d:\d\d/.test(await a.page.textContent('#countdown')));
+    assert.ok((await a.page.textContent('#verdict')).includes(o.name[ed === 'world' ? 0 : 1]));
+    await a.page.waitForTimeout(500);
+    await shot(a.page, `d-${ed}-result`);
+    const first = (await saved(a.page)).d[DAY0];
+    assert.ok(first.s === mine && first.b === mine && !first.u && first.i === o.id);
+    // practice may only raise the best
+    for (const bad_ of [true, false]) {
+      await a.page.locator('#retry').tap();
+      await drawSpecial(a.page, bad_ ? shape('circle') : drawFor(o), o.twist);
+      const now = (await saved(a.page)).d[DAY0];
+      assert.strictEqual(now.c, first.c); assert.strictEqual(now.s, first.s); assert.ok(now.b >= first.b);
+    }
+    await a.page.locator('#next').tap();
+    assert.ok((await a.page.textContent('#where')).includes('Level 2 of 30'));
+    assert.strictEqual(await a.page.locator('#special .newmark').count(), 0, 'played');
+    await a.page.locator('#special').tap();
+    assert.strictEqual(+(await a.page.getAttribute('#pts', 'data-s')), mine, 'today again shows the stamp');
+    await a.ctx.close();
+  }
+
+  // ----- the calendar: stamps, badges, gentle missed days, catch up -----
+  const probe = await open(browser, plain, FILE, onDate(DAY0));
+  const dates = ['01', '02', '03', '05', '08', '09', '12', '15', '19', '22', '26', '29'].map(d => '2026-12-' + d), stamps = {};
+  for (const d of dates) { const o = await orderOf(probe.page, d), c = codeFor(o), s = SIM.S.judge(o.level, c).score; stamps[d] = { c, s, b: s, u: d === '2026-12-08' ? 1 : 0, i: o.id }; }
+  await probe.ctx.close();
+  const month = { ...upTo(3), d: { ...stamps, '2026-12-23': { c: 'x', s: 5, b: 5 }, 'junk': 7, '2026-12-24': { ...stamps[dates[0]], s: 1e9 } } };
+  for (const [ed, tz, size] of [['world', OUT, {}], ['desi', IN, small]]) {
+    const c = await open(browser, { ...plain, ...size, timezoneId: tz }, FILE, onDate(DAY0) + ';' + saveState(month));
+    await c.page.locator('#tocal').tap();
+    assert.strictEqual(await c.page.locator('.day.got').count(), 12, 'damaged stamps are dropped');
+    assert.strictEqual(await c.page.locator('.day.late').count(), 1);
+    assert.strictEqual(await c.page.getAttribute('#cal', 'data-rank'), '2');
+    assert.strictEqual(await c.page.locator('.badge.on').count(), 2);
+    assert.ok((await c.page.textContent('#count')).includes('12'));
+    assert.ok(await c.page.locator('[data-d="2026-12-31"]').isDisabled());
+    assert.ok((await c.page.locator('[data-d="2026-12-04"]').boundingBox()).height >= 40);
+    assert.ok(!/streak|miss|lost/i.test(await c.page.textContent('#calendar')));
+    await c.page.waitForTimeout(300);
+    await fits(c.page, 'calendar ' + ed, ['#cal', '#badges', '#calplay', '#tomap']);
+    await shot(c.page, `d-${ed}-calendar`);
+    if (ed === 'desi') { await c.ctx.close(); continue; }
+    await c.page.locator('#prev').tap();
+    assert.ok((await c.page.textContent('#month')).includes('November') && await c.page.locator('.day.got').count() === 0);
+    await c.page.locator('#nextmonth').tap();
+    const o = await orderOf(c.page, '2026-12-04');
+    await c.page.locator('[data-d="2026-12-04"]').tap();
+    assert.ok((await c.page.textContent('#where')).includes('Catch up'));
+    await drawSpecial(c.page, drawFor(o), o.twist);
+    let sv = await saved(c.page);
+    assert.strictEqual(sv.d['2026-12-04'].u, 1);
+    assert.strictEqual(Object.keys(sv.d).length, 13);
+    assert.deepStrictEqual(sv.s, month.s, 'journey progress untouched');
+    // another tab stamped today while this one was open: its stamp stands
+    await c.page.locator('#tocal').tap(); await c.page.locator('#calplay').tap();
+    const today_ = await orderOf(c.page, DAY0);
+    sv = await saved(c.page);
+    sv.d[DAY0] = { ...stamps[dates[0]], i: today_.id, s: 61, b: 61 };
+    await c.page.evaluate(v => { localStorage.setItem('andaaza:save', v); dispatchEvent(new StorageEvent('storage', { key: 'andaaza:save' })); }, JSON.stringify(sv));
+    await drawSpecial(c.page, drawFor(today_), today_.twist);
+    assert.strictEqual((await saved(c.page)).d[DAY0].s, 61);
+    await c.ctx.close();
+  }
+
+  // ----- sharing: spoiler-free text, the score recomputed, today's stamp only -----
+  const me = await open(browser, { ...plain, timezoneId: OUT }, FILE, onDate(DAY0) + ';' + saveState(upTo(3)));
+  const o = await orderOf(me.page, DAY0);
+  await me.page.locator('#special').tap();
+  const mine = await drawSpecial(me.page, drawFor(o), o.twist);
+  await me.page.evaluate(() => { navigator.share = async d => { window.shared = d; }; });
+  await me.page.locator('#share').tap();
+  const sent = await me.page.evaluate(() => window.shared);
+  const link = sent.text.match(/file:\S+/)[0], hash = hashOf(link);
+  assert.ok(/^#s=w\.2026-12-30\.\d+\.[A-Za-z0-9_-]{135}$/.test(hash), hash);
+  assert.ok(sent.text.includes('Wednesday') && sent.text.includes(mine.toFixed(1)) && !sent.files);
+  assert.ok(!new RegExp(o.name.join('|'), 'i').test(sent.text.replace(link, '')), 'no spoiler: ' + sent.text);
+  await me.ctx.close();
+  const forged = hash.replace(/\.30\.\d+\./, '.30.1000.');
+  for (const [ed, tz, size] of [['world', OUT, {}], ['desi', IN, small]]) {
+    const f = await open(browser, { ...plain, ...size, timezoneId: tz }, FILE + forged, onDate(DAY0));
+    assert.ok((await f.page.textContent('#beat')).includes(mine.toFixed(1)), 'score recomputed');
+    assert.strictEqual(await f.page.locator('#theirs').count(), 0, 'their plate is shown after yours');
+    await drawSpecial(f.page, drawFor(o, SIM.SKILL.average), o.twist);
+    assert.strictEqual(await f.page.locator('#versus canvas').count(), 2);
+    assert.strictEqual(await f.page.locator('#versus .who').first().evaluate(e => e.firstChild.textContent), mine.toFixed(1));
+    await f.page.waitForTimeout(400);
+    await fits(f.page, 'comparison ' + ed, ['#versus', '#tom', '#retry']);
+    await shot(f.page, `d-${ed}-versus`);
+    assert.deepStrictEqual(Object.keys((await saved(f.page)).d), [DAY0], 'playing today\u2019s order stamps it');
+    await f.ctx.close();
+  }
+  // an older day's link compares but stamps nothing, even after a retry
+  const old = await open(browser, { ...plain, timezoneId: OUT }, FILE + hash, onDate('2027-01-02'));
+  assert.ok((await old.page.textContent('#where')).includes('Special'));
+  await drawSpecial(old.page, drawFor(o), o.twist);
+  await old.page.locator('#retry').tap();
+  await drawSpecial(old.page, drawFor(o), o.twist);
+  assert.ok((await old.page.textContent('#stampline')).includes('Not stamped'));
+  assert.deepStrictEqual((await saved(old.page))?.d || {}, {});
+  await old.ctx.close();
+  // a friend already on tomorrow: playing it, also again after Back, stamps no day that has not come
+  const ahead = await open(browser, { ...plain, timezoneId: OUT }, FILE, onDate('2027-01-01'));
+  const nextDay = await orderOf(ahead.page, '2027-01-01');
+  await ahead.ctx.close();
+  const early = await open(browser, { ...plain, timezoneId: OUT }, FILE + '#s=w.2027-01-01.500.' + codeFor(nextDay), onDate('2026-12-31'));
+  await drawSpecial(early.page, drawFor(nextDay), nextDay.twist);
+  await early.page.locator('#tocal').tap();
+  assert.ok((await early.page.textContent('#month')).includes('December 2026'), 'never a month that has not come');
+  await early.page.evaluate(() => history.back());
+  await early.page.locator('#beat').waitFor();
+  await drawSpecial(early.page, drawFor(nextDay), nextDay.twist);
+  assert.deepStrictEqual((await saved(early.page))?.d || {}, {});
+  await early.ctx.close();
+  // a stamp whose drawing is damaged is replaced by the next one
+  const hurt = await open(browser, { ...plain, timezoneId: OUT }, FILE, onDate(DAY0) + ';' + saveState({ ...upTo(3), d: { [DAY0]: { c: 'A'.repeat(135), s: 50, b: 50 } } }));
+  await hurt.page.locator('#special').tap();
+  const redone = await drawSpecial(hurt.page, drawFor(o), o.twist);
+  assert.strictEqual((await saved(hurt.page)).d[DAY0].s, redone);
+  await hurt.ctx.close();
+  const code = hash.split('.')[3];
+  for (const h of ['#s=', '#s=w.2026-12-30.500.' + code.slice(1), '#s=w.2026-02-31.500.' + code, '#s=w.2027-01-02.500.' + code, '#s=w.2025-12-30.500.' + code, '#s=x.2026-12-30.500.' + code,
+    '#s=w.2026-12-30.1001.' + code, '#s=w.2026-12-30.500.' + 'A'.repeat(135), '#s=w.2026-12-30.500.<img src=x onerror=alert(1)>']) {
+    const b = await open(browser, { ...plain, timezoneId: OUT }, FILE + h, onDate(DAY0));
+    assert.ok((await b.page.textContent('#broken')).includes('looks broken'), h);
+    assert.strictEqual(await b.page.locator('#main img[src="x"], #main script').count(), 0);
+    await b.ctx.close();
+  }
+
+  // ----- without specials.js (or with a broken one) the game is as before -----
+  const no = await open(browser, { ...plain, timezoneId: OUT }, FILE + hash, `Object.defineProperty(window, 'SPECIALS', { get: () => [{ id: 5 }], set() {} }); ${saveState(upTo(3))}`);
+  assert.ok(await no.page.locator('#broken').count());
+  assert.strictEqual(await no.page.locator('#special').count(), 0);
+  await drawOne(no.page, great());
+  await inView(no.page, '#today');
+  await no.page.waitForTimeout(420); await no.page.locator('#next').tap();
+  assert.strictEqual(await no.page.locator('#nav #daily').count(), 1);
+  await no.ctx.close();
+
+  // ----- phone Back: to the screen before, and out from the first one -----
+  const BEFORE = 'file://' + path.join(__dirname, 'favicon.svg');
+  for (const sandbox of [false, true]) {
+    const b = await open(browser, { ...plain, timezoneId: OUT }, BEFORE, onDate(DAY0) + ';' + (sandbox ? `history.pushState = history.replaceState = () => { throw new Error('sandbox'); };` : '') + saveState(upTo(8)));
+    await b.page.goto(FILE);
+    const where = () => b.page.evaluate(() => { const id = document.querySelector('#main>div').id; return id === 'play' ? document.querySelector('#served') ? 'rush' : document.querySelector('#where').textContent.match(/Level \d+|special|Special/)[0] : id; });
+    const back = async () => { await b.page.evaluate(() => history.back()); await b.page.waitForTimeout(350); };
+    const tap = async s => { await b.page.locator(s).tap(); await b.page.waitForTimeout(150); };
+    if (sandbox) {   // no history allowed: every screen still works
+      await tap('#special'); await tap('#back'); await tap('#tocal'); await tap('#back'); await tap('#tobook'); await tap('#back');
+      assert.strictEqual(await where(), 'map');
+      await b.ctx.close(); continue;
+    }
+    assert.strictEqual(await where(), 'Level 9');
+    await tap('#tomap'); await tap('.node[data-n="3"]');
+    assert.strictEqual(await where(), 'Level 3');
+    await back(); assert.strictEqual(await where(), 'map');
+    await back(); assert.strictEqual(await where(), 'Level 9');
+    await tap('#tomap'); await tap('#tobook'); await tap('#back');   // the in-game Map button, then Back
+    await back(); assert.strictEqual(await where(), 'Level 9');
+    await tap('#special'); await back(); assert.strictEqual(await where(), 'Level 9');
+    await tap('#tocal'); await tap('[data-d="2026-12-04"]'); await back();
+    assert.strictEqual(await where(), 'calendar');
+    await back(); assert.strictEqual(await where(), 'Level 9');
+    await tap('#special'); await drawSpecial(b.page, drawFor(o), o.twist); await tap('#tocal'); await tap('[data-d="2026-12-04"]');
+    await back(); assert.strictEqual(await where(), 'calendar', 'from a day opened on the calendar');
+    await back(); assert.strictEqual(await where(), 'specialresult');
+    await back(); assert.strictEqual(await where(), 'Level 9');
+    await tap('#torush'); await tap('#rushgo'); assert.strictEqual(await where(), 'rush');
+    await back(); assert.strictEqual(await where(), 'Level 9');
+    // a link opened in the same tab still works, and Back returns from it
+    await tap('#tomap');
+    await b.page.evaluate(h => location.hash = h, hash); await b.page.waitForTimeout(400);
+    assert.strictEqual(await where(), 'specialresult');
+    await back(); assert.strictEqual(await where(), 'map');
+    await back(); assert.strictEqual(await where(), 'Level 9');
+    // after a reload one Back leaves, and from the first screen Back leaves
+    await tap('#tomap'); await b.page.reload(); await back();
+    assert.ok(b.page.url().endsWith('favicon.svg'), 'left after reload: ' + b.page.url());
+    await b.page.goto(FILE);
+    await back(); assert.ok(b.page.url().endsWith('favicon.svg'), 'left from the first screen: ' + b.page.url());
+    await b.ctx.close();
+  }
+}
+
 (async () => {
-  const browser = await pw.chromium.launch({channel:'chrome'});
-  if (process.argv[2] === 'journey') { await journey(browser); await browser.close(); assert.deepStrictEqual(errors, []); assert.deepStrictEqual(requests, []); console.log('JOURNEY TESTS PASSED'); return; }
+  const browser = await pw.chromium.launch();
+  const only = { journey, daily }[process.argv[2]];
+  if (only) { await only(browser); await browser.close(); assert.deepStrictEqual(errors, []); assert.deepStrictEqual(requests, []); console.log(process.argv[2].toUpperCase() + ' TESTS PASSED'); return; }
   await journey(browser);
+  await daily(browser);
 
   // ---------- the opening challenge, good and bad results, friend link: both editions, both phones ----------
   for (const [ed, tz] of [['world', OUT], ['desi', IN]]) for (const [w, h] of [[390, 844], [360, 640]]) {
@@ -468,16 +716,16 @@ async function journey(browser) {
     await shot(a.page, `${n}-3good`);
     await inView(a.page, ed === 'world' ? '#share' : '#wa');
     await inView(a.page, '#pts');
-    await inView(a.page, '#today');
+    await inView(a.page, '#special');
     await a.page.locator('#ed-' + (ed === 'world' ? 'd' : 'w')).tap();
     assert.strictEqual(await a.page.getAttribute('#pts', 'data-s'), score.toFixed(1), 'switch keeps the result');
     await a.page.locator('#ed-' + ed[0]).tap();
     assert.strictEqual(await a.page.textContent('#pts'), score.toFixed(1));
     await saveCard(a.page, `${n}-6card`);
     assert.deepStrictEqual(await a.page.$eval('#card', i => [i.naturalWidth, i.naturalHeight]), [1080, 1350]);
-    // the daily set named on screen is exactly today's, in this edition's words
-    const names = await a.page.evaluate(() => window.Andaaza.puzzle(window.Andaaza.istDate()).set.map(window.Andaaza.roundName));
-    assert.ok((await a.page.textContent('#today')).endsWith(names.join(' \u00b7 ')));
+    // today's special is offered, and Daily 5 is a small link under it
+    assert.strictEqual(await a.page.locator('#special .newmark').count(), 1);
+    assert.ok((await a.page.locator('#daily').boundingBox()).y > (await a.page.locator('#special').boundingBox()).y);
     // nothing in the other edition's words
     const words = (await a.page.textContent('#main')) + await waText(a.page);
     if (ed === 'world') assert.ok(!/roti|chai|barfi|laddoo|puri|gol\b|tava/i.test(words), words);

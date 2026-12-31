@@ -64,6 +64,8 @@ const DEF = {
   crown: { tol: 12, raw: trace([[-1.2, .7], [-1.2, -.65], [-.58, -.05], [0, -.95], [.58, -.05], [1.2, -.65], [1.2, .7]]) },
 };
 const TARGETS = {};
+// a shape from elsewhere (the daily specials): commands as for trace above
+function define(id, o) { DEF[id] = { tol: o.tol, mirror: !!o.mirror, raw: trace(o.cmds) }; delete TARGETS[id]; }
 function normalise(p) {   // centre on the line's own middle, radius (root mean square) 1
   let mx = 0, my = 0, rr = 0;
   for (const v of p) { mx += v[0] / p.length; my += v[1] / p.length; }
@@ -139,19 +141,19 @@ function match(stroke, id) {
 const LIST = [
   ['circle', '', 'a round pancake', 'a gol roti'],
   ['egg', '', 'a fried egg', 'an anda'],
-  ['square', '', 'a slice of toast', 'a square barfi'],
+  ['square', 'time', 'a slice of toast', 'a square barfi'],
   ['circle', 'ring', 'a cupcake top', 'a papad'],
   ['triangle', '', 'a pizza slice', 'a samosa'],
-  ['heart', '', 'a heart waffle', 'a dil paratha'],
+  ['heart', 'fade', 'a heart waffle', 'a dil paratha'],
   ['circle', 'size', 'a jam tart', 'a puri'],
   ['drop', '', 'a syrup drop', 'a ghee drop'],
-  ['leaf', '', 'a mint leaf', 'a paan leaf'],
+  ['leaf', 'turn', 'a mint leaf', 'a paan leaf'],
   ['triangle', 'memory', 'a cheese wedge', 'a mathri'],
   ['crescent', '', 'a crescent moon bun', 'a chaand biscuit'],
-  ['star', '', 'a star cookie', 'a Diwali star'],
+  ['star', 'memory', 'a star cookie', 'a Diwali star'],
   ['egg', 'time', 'a quick egg', 'a jaldi anda'],
   ['flower', '', 'a daisy cookie', 'a rangoli flower'],
-  ['mushroom', '', 'a mushroom', 'a khumb'],
+  ['mushroom', 'time', 'a mushroom', 'a khumb'],
   ['square', 'fade', 'a butter cube', 'a paneer cube'],
   ['cloud', 'ring', 'a cloud meringue', 'a malai cloud'],
   ['fish', '', 'a fish cracker', 'a machhli fry'],
@@ -169,7 +171,7 @@ const LIST = [
   ['crown', '', 'the royal crown cake', 'the shahi taj'],
 ];
 // each level's forgiveness: tuned with sim.js so a careful thumb gets three stars about one time in four
-const K = [0, .031, .035, .033, .037, .037, .030, .034, .035, .048, .037, .068, .035, .043, .041, .041, .037, .044, .048, .028, .037, .052, .072, .077, .043, .029, .044, .068, .038, .054];
+const K = [0, .031, .040, .033, .037, .042, .030, .034, .036, .048, .037, .068, .035, .043, .046, .041, .037, .044, .048, .028, .037, .052, .072, .077, .043, .029, .044, .068, .038, .054];
 const LEVELS = LIST.map(([shape, twist, w, d], i) => ({ n: i + 1, shape, twist, w, d, k: K[i], boss: (i + 1) % 6 === 0 }));
 const KITCHENS = [
   { id: 'breakfast', w: 'Breakfast counter', d: 'Nashta counter' },
@@ -188,7 +190,7 @@ const TWIST = {
   twins: ['Make two the same size. One stroke each.', 'Do ek jaise banao. Har ek ek stroke mein.'],
   avoid: ['Go around all the berries. Do not touch them.', 'Saare meve andar. Chhoona mat.'],
 };
-const TIME = { egg: 5, star: 7 };
+const TIME = { egg: 5, square: 6, mushroom: 7, star: 7 };
 const RING = { x: 180, y: 182, r: 138 }, WIDTH = 210;
 const BERRIES = { circle: [[128, 140], [224, 156], [160, 236]], heart: [[136, 158], [224, 158], [180, 214]] };
 
@@ -287,5 +289,5 @@ function reject(raw, minSize) {
   return stretch(raw) > 5 ? 'flat' : '';
 }
 
-return { TAU, resample, lengthOf, target, match, LEVELS, KITCHENS, TWIST, TIME, RING, WIDTH, BERRIES, PASS, stars, shapeScore, encode, decode, judge, reject, inside, box, segDist, normalise, ids: Object.keys(DEF) };
+return { define, stretch, TAU, resample, lengthOf, target, match, LEVELS, KITCHENS, TWIST, TIME, RING, WIDTH, BERRIES, PASS, stars, shapeScore, encode, decode, judge, reject, inside, box, segDist, normalise, ids: Object.keys(DEF) };
 })();

@@ -28,6 +28,7 @@ function cardArt(c, key, code) {
   return false;
 }
 function book(tab = 'cards') {
+  place('book', () => book(tab));
   shownDate = null;
   const p = J.load(), stars = J.totalStars();
   const found = J.CARDS.filter(k => p.c[k]).length;
@@ -103,6 +104,7 @@ function customer(c, i, mood) {
   face(g, 28, 36, 30, Math.round(30 + 65 * mood));
 }
 function rush(theirs, shift) {
+  place('rush', () => rush(theirs, shift));
   shownDate = null;
   const best = J.load().r;
   const go = J.chip('Open the stall', () => start(theirs, shift), 'rushgo', '');
@@ -215,5 +217,5 @@ function over(served, shape, strokes, r, theirs, shift) {
   J.backdrop(3);
 }
 
-return { book, rush, limitFor, rushLevel };
+return { book, rush, limitFor, rushLevel, customer };
 })();

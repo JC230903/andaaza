@@ -38,7 +38,11 @@ function load() {
   if (P) return P;
   const d = store.get('save'), good = d && typeof d === 'object' && d.v === 1;
   const part = k => good && d[k] && typeof d[k] === 'object' ? d[k] : {};
-  P = { v: 1, s: {}, k: {}, f: {}, c: {}, e: {}, r: 0 };
+  P = { v: 1, s: {}, k: {}, f: {}, c: {}, e: {}, r: 0, d: {} };
+  const num = v => typeof v === 'number' && v >= 0 && v <= 100;
+  for (const [date, x] of Object.entries(part('d')).slice(0, 2000))   // the daily specials' stamps
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && x && typeof x.c === 'string' && /^[A-Za-z0-9_-]{135}$/.test(x.c) && num(x.s) && num(x.b))
+      P.d[date] = { c: x.c, s: x.s, b: x.b, u: x.u ? 1 : 0, i: typeof x.i === 'string' ? x.i.slice(0, 40) : '' };
   for (const l of L) {
     if ([1, 2, 3].includes(part('s')[l.n])) P.s[l.n] = part('s')[l.n];
     if (part('k')[l.n]) P.k[l.n] = 1;
@@ -200,7 +204,15 @@ function nav(guard = f => f, daily = false) {
   if (rushOpen()) b.push(chip('Rush', guard(leave(() => window.More.rush())), 'torush'));
   return el('div', { class: 'chips', id: 'nav' }, ...b);
 }
-const navFor = controls => { if (returning()) controls.append(nav(undefined, true)); };
+// below a board: today's special first, then the small ways elsewhere. Without the specials, the chips as before
+function menu(controls, guard = f => f) {
+  const D = window.Daily;
+  if (!D) return controls.append(nav(undefined, true));
+  const row = nav(guard);
+  row.append(...D.links(guard));
+  controls.append(D.card(guard), row);
+}
+const navFor = controls => { if (returning() || window.Daily && window.Daily.played()) menu(controls); };
 const goNext = () => { leaveChallenge(); const n = nextLevel(); n > 30 ? map() : play(n); };
 const resume = () => { const n = nextLevel(); n > 30 ? map() : play(n); };
 
@@ -349,7 +361,7 @@ function engine(c, box, msg, o) {
 /* ---------- a level: screen, result, link ---------- */
 function levelScreen(n, friend_) {
   const l = L[n - 1], k = Math.ceil(n / 6) - 1, kit = KIT[k];
-  const c = canvas(360, 360, 'board', `Draw ${l.w} here`), box = stage(c, 'pan', friend_ ? 345 : 288);
+  const c = canvas(360, 360, 'board', `Draw ${l.w} here`), box = stage(c, 'pan', (friend_ ? 345 : 288) + (window.Daily ? 58 : 0));
   const hidden = l.twist === 'memory', small = thumb(l.shape, 60, hidden);
   const head = el('div', { id: 'head' }, el('div', { class: 'card ask' },
     el('div', {}, el('h2', { id: 'task' }, titleOf(l)), l.twist ? el('div', { class: 'twist', id: 'twist' }, S.TWIST[l.twist][desi() ? 1 : 0]) : el('div', { class: 'soft' }, l.boss ? 'The showpiece of this kitchen.' : 'One stroke. Any size.')), small));
@@ -369,9 +381,10 @@ function levelScreen(n, friend_) {
 function play(n, friend_) {
   if (n === 1) { leaveChallenge(); return drawScreen(); }
   if (!friend_) leaveChallenge();
+  place('level', () => play(n, friend_));
   shownDate = null;
   const ui = levelScreen(n, friend_);
-  ui.controls.append(nav(undefined, true));
+  menu(ui.controls);
   redraw = () => play(n, friend_);
   engine(ui.c, ui.box, ui.msg, { shape: ui.l.shape, twist: ui.l.twist, min: ui.l.twist === 'twins' ? 55 : 110, done: (strokes, late) => finishLevel(n, strokes, ui, friend_, late) });
 }
@@ -553,6 +566,7 @@ function openLink(hash) {
 /* ---------- the map ---------- */
 const SPOTS = [[18, 92], [50, 112], [82, 92], [82, 194], [50, 216], [18, 232]];
 function map() {
+  place('map', map);
   shownDate = null;
   const p = load(), up = nextLevel(), wrap = [];
   KIT.forEach((kit, k) => {
@@ -584,14 +598,16 @@ function map() {
   const go = up <= 30 ? chip(`Play level ${up}`, () => play(up), 'go', 'mapplay') : chip('Play Rush hour', () => window.More.rush(), 'go', 'mapplay');
   screen('map', topBar(),
     el('div', { class: 'mapbar' }, el('div', { class: 'total-stars', id: 'totalstars' }, el('i', {}, '\u2605 '), `${totalStars()}/90`),
-      el('div', { class: 'chips', style: 'flex:1' }, chip('Book', () => window.More.book(), 'tobook'), chip(dailyLabel(), playMore, 'daily'), rushB)),
+      el('div', { class: 'chips', style: 'flex:1' }, chip('Book', () => window.More.book(), 'tobook'), window.Daily ? null : chip(dailyLabel(), playMore, 'daily'), rushB)),
     ...wrap, go);
-  const gift = nextGift();
+  const gift = nextGift(), D = window.Daily;
   if (gift) document.querySelector('.mapbar').after(gift);
+  if (D) document.querySelector('.mapbar').after(D.card(), el('div', { class: 'links' }, ...D.links()));
   redraw = map;
-  if (up > 1) { const sec = document.getElementById('kitchen' + Math.min(4, Math.ceil(Math.min(up, 30) / 6) - 1)); if (sec && up > 6) document.getElementById('app').scrollTop = sec.offsetTop - 60; }
+  // today's special stays in sight until it is played; after that the map opens at your kitchen
+  if (up > 1 && !(D && !D.stamp(D.today()))) { const sec = document.getElementById('kitchen' + Math.min(4, Math.ceil(Math.min(up, 30) / 6) - 1)); if (sec && up > 6) document.getElementById('app').scrollTop = sec.offsetTop - 60; }
 }
 
-return { load, persist, pancake, navFor, nav, next: goNext, resume, returning, openLink, map, play, pan, gear, snack, unit, outline, poly, thumb, engine, chip, leave, backdrop,
+return { load, persist, pancake, menu, navFor, nav, next: goNext, resume, returning, openLink, map, play, pan, gear, snack, unit, outline, poly, thumb, engine, chip, leave, backdrop,
   CARDS, NAMES, cardName, totalStars, rushOpen, nextLevel, list, safe };
 })();

@@ -92,6 +92,10 @@ h2#task{color:var(--cream);text-shadow:0 2px 0 var(--brown),0 3px 8px rgba(0,0,0
 #versus .win>img{position:absolute;width:46px;height:46px;right:-8px;top:-22px;transform:rotate(16deg)}
 #versus .who{display:block;margin-top:10px;color:var(--cream);text-shadow:0 2px 0 var(--brown);font-size:26px;font-weight:800;line-height:1}
 #versus .who span{display:block;font-size:14px}
+/* over a busy backdrop (the railing, the sunset) small text gets its own dark patch */
+#versus .who,#specialresult #verdict,#stampline{background:rgba(40,16,4,.62);border-radius:12px;padding:0 10px}
+#versus .who{width:fit-content;min-width:80px;margin:4px auto 0}
+#stampline{align-self:center}
 .hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 img#card.show{display:block;width:230px;margin:2px auto;border-radius:18px;box-shadow:0 10px 18px rgba(48,18,3,.4);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 .slide{display:flex;align-items:center;gap:8px;text-align:left;font-weight:700;font-size:14px;color:var(--cream);text-shadow:0 1px 3px rgba(60,25,6,.9)}
@@ -947,7 +951,7 @@ function setEdition(e) {
   store.set('ed', e);
   if (query.has('desi') || query.has('world')) {   // the visible switch wins over the address
     query.delete('desi'); query.delete('world');
-    try { const q = query.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash); } catch (x) {}
+    try { const q = query.toString(); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash); } catch (x) {}
   }
   (redraw || boot)();
 }
@@ -979,7 +983,7 @@ function screen(id, ...kids) {
   const root = document.documentElement, F = festivalFor(shownDate || istDate());
   root.dataset.edition = ed() === 'd' ? 'desi' : 'world';
   if (F) root.dataset.festival = F.key; else delete root.dataset.festival;
-  main.replaceChildren(el('div', { id, style: 'display:contents' }, ...kids), id === 'play' || id === 'drawscreen' ? '' : footer());
+  main.replaceChildren(el('div', { id, style: 'display:contents' }, ...kids), ['play', 'drawscreen', 'special', 'specialresult', 'calendar'].includes(id) ? '' : footer());
   const app = document.getElementById('app');
   app.scrollTop = 0; app.style.background = '';
 }
@@ -993,8 +997,38 @@ function track(name) { if (CONFIG.analyticsUrl) try { navigator.sendBeacon(CONFI
 const baseUrl = () => location.href.split('#')[0].split('?')[0];
 const todaySet = date => setFor(date, loadDay(date)).map(roundName).join(' \u00b7 ');
 
+/* ---------- phone Back ----------
+   One history step for each place on the way here (each kind of screen at most once), so Back walks to the screen
+   before and leaves from the first one. Where history is not allowed (some sandboxed frames), nothing changes. */
+const trail = { list: [], base: 0, skip: 0, back: false, steps: 0 };
+const myStep = () => { try { const s = history.state; return s && Number.isInteger(s.az) ? s.az : null; } catch (e) { return null; } };
+const setStep = (how, d) => { try { history[how]({ az: d }, ''); return true; } catch (e) { return false; } };
+function place(key, show) {
+  const L = trail.list;
+  if (trail.back) return;
+  if (!L.length) { trail.base = myStep() || 0; L.push({ key, show }); setStep('replaceState', trail.base); return; }
+  // the first screen is not reused (Back from a level picked on the map must reach the map again)
+  const i = L.findIndex((p, j) => p.key === key && (j > 0 || L.length === 1));
+  if (i < 0) { L.push({ key, show }); if (setStep('pushState', trail.base + L.length - 1)) trail.steps++; return; }
+  const extra = L.length - 1 - i;   // going somewhere already behind us: drop the steps in between
+  L.length = i + 1; L[i] = { key, show };
+  if (extra && trail.steps >= extra) try { history.go(-extra); trail.steps -= extra; trail.skip++; } catch (e) {}
+}
+const goBack = otherwise => { if (trail.steps > 0 && trail.list.length > 1) try { return history.back(); } catch (e) {} otherwise(); };
+addEventListener('popstate', () => {
+  const d = myStep();
+  if (d === null) return;   // a new address, not one of our steps
+  if (trail.skip) { trail.skip--; return; }
+  const i = d - trail.base;
+  if (i < 0) { try { history.go(-(d + 1)); } catch (e) {} return; }   // left over from before a reload: leave
+  if (i >= trail.list.length - 1) return;
+  trail.steps = i; trail.list.length = i + 1; trail.back = true;
+  try { trail.list[i].show(); } finally { trail.back = false; }
+});
+
 /* ---------- the opening screen: draw one round thing ---------- */
 function drawScreen(shown) {
+  place('draw', () => drawScreen());
   shownDate = null;
   const d = ed() === 'd', food_ = tx('food');
   const c = canvas(360, 360, 'board', `Draw a round ${food_} here`), box = stage(c, 'pan', friend || oldBeat !== null ? 330 : 262);
@@ -1118,21 +1152,25 @@ function cooked(a, { c, box, head, msg, controls, banner }) {
   const score = a.exact, pts = el('b', { id: 'pts', 'data-s': score.toFixed(1) }, still() || settled ? score.toFixed(1) : '0.0');
   if (banner) banner.remove();
   msg.remove();
-  box.style.setProperty('--off', (window.innerHeight < 700 ? 438 : 402) + 'px');
+  box.style.setProperty('--off', (window.innerHeight < 700 ? window.Daily ? 482 : 438 : window.Daily ? 530 : 402) + 'px');
   if (window.innerHeight < 700) box.style.minWidth = '200px';
   head.replaceChildren(el('div', { class: 'scoreline pop', id: 'score' }, pts, el('small', {}, '/100')),
     el('div', { class: 'tag rise', id: 'shape', style: '--d:1.4s' }, a.name),
     el('div', { class: 'joke rise', id: 'verdict', style: '--d:1.6s' }, oldBeat !== null ? (score > oldBeat ? tx('winSub') : tx('loseSub')) : verdict('roti', a.score, a.code)));
   const s = shapeShare(a), J = window.Journey;
   const chip = (label, fn, id) => { const e = btn(label, fn, 'plain chip'); if (id) e.id = id; return e; };
-  const won = J && J.pancake(a, settled);
+  const won = J && J.pancake(a, settled), D = window.Daily;
   const nextBtn = J && btn('Next level', guard(J.next)); if (nextBtn) nextBtn.id = 'next';
+  const navRow = J && J.nav(guard);
+  if (D) navRow.append(...D.links(guard));
+  // the very first result: no empty book or calendar to offer yet (both are one tap away from the next screen)
+  if (D && J && !D.played() && J.nextLevel() === 2) navRow.querySelectorAll('#tobook, #tocal').forEach(b => b.remove());
   const acts = el('div', { class: 'rise acts', style: '--d:1.2s' },
     nextBtn, s.challenge,
-    el('div', { class: 'chips' }, chip(tx('again'), guard(() => drawScreen())), chip(dailyLabel(), guard(playMore), 'daily'), s.copy, s.save),
-    J && J.nav(guard),
+    D && D.card(guard), navRow,
+    el('div', { class: 'chips' }, chip(tx('again'), guard(() => drawScreen())), !D && chip(dailyLabel(), guard(playMore), 'daily'), s.copy, s.save),
     s.status, won && won.news,
-    el('div', { class: 'onwood', id: 'today' }, tx('today') + todaySet(istDate())), s.card);
+    !D && el('div', { class: 'onwood', id: 'today' }, tx('today') + todaySet(istDate())), s.card);
   controls.replaceChildren(acts);
   if (won) box.append(won.stars);
   cookShow(c, a, () => {});
@@ -1307,7 +1345,7 @@ function nextOrder(total) {
   const first = roundName(puzzle(tomorrow).set[0]);
   const n = streak();
   return el('div',{class:'orderSlip',id:'nextOrder'},
-    el('strong',{},'Tomorrow’s first order · ' + first),
+    el('strong',{},'Tomorrow’s Daily 5 starts with · ' + first),
     el('div',{}, total === 500 ? 'Another perfect 500?' : 'Can you beat ' + total + '/500 tomorrow?'),
     el('div',{class:'stamps'}, ...Array.from({length:3},(_,i)=>el('span',{},i < ((Math.max(n,1)-1)%3)+1?'★':'☆'))),
     el('small',{}, n && n%3===0 ? 'Three-day set complete! Start the next set tomorrow.' : 'Finish three days in a row to fill your ticket.'));
@@ -1318,6 +1356,7 @@ function playMore() {
   startGame(date, false);
 }
 function home() {   // only reached through a daily challenge link
+  place('daily', home);
   const today = istDate();
   const date = challenge ? challenge.date : today;
   const day = loadDay(date), n = day.r.length, set = setFor(date, day), F = festivalFor(date), s = streak();
@@ -1337,6 +1376,7 @@ function home() {   // only reached through a daily challenge link
     el('div', { class: 'onwood', id: 'today' }, set.map(roundName).join(' \u00b7 ')));
 }
 function startGame(date, practice) {
+  place('daily', playMore);
   const day = practice ? { r: [] } : loadDay(date);
   game = { date, practice, p: puzzle(date), day, set: setFor(date, day) };
   shownDate = date;
@@ -1726,7 +1766,7 @@ function result() {
 }
 function leaveChallenge() {
   challenge = null; friend = null; oldBeat = null; badLink = false;
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
 }
 
 /* ---------- start ---------- */
@@ -1742,21 +1782,32 @@ function boot() {
   if (hash.startsWith('#c=')) return home();
   const J = window.Journey;
   if (J && /^#(l|rush)=/.test(hash)) { if (J.openLink(hash)) return; badLink = true; }
+  else if (hash.startsWith('#s=')) { if (window.Daily && window.Daily.openLink(hash)) return; badLink = true; }
   else if (J && !friend && !badLink && !old && J.returning()) return J.resume();
   drawScreen();
 }
 addEventListener('keyup', e => { if ((e.key === ' ' || e.key === 'Enter') && keyRelease) keyRelease(); });
 addEventListener('blur', () => { if (keyRelease) keyRelease(); fry(false); });
-addEventListener('hashchange', () => { query = new URLSearchParams(location.search); boot(); });
+addEventListener('hashchange', () => {
+  if (myStep() !== null) return;   // Back, not a new link
+  query = new URLSearchParams(location.search);
+  if (!trail.list.length) return boot();
+  trail.list.push({ key: 'link' + trail.list.length, show: boot });   // the browser already added a step for it
+  if (setStep('replaceState', trail.base + trail.list.length - 1)) trail.steps++;
+  trail.back = true;
+  try { boot(); } finally { trail.back = false; }
+});
 window.Andaaza = { VERDICTS, EDITIONS, COPY, festivalFor, SCORE, POOL, analyseRoti, readShape, parseShape, puzzle, laddooSpots, parseChallenge, istDate, edition: ed, roundName,
   draw: { food, plated, face, glass, laddoo, cooker, disc, skillet, sprite, shout, bigPan, cardBase, artReady, drawShapeCard } };
 try { document.documentElement.style.setProperty('--plank', `url(${woodTile().toDataURL('image/jpeg', .82)})`); } catch (e) {}
 addEventListener('load', () => setTimeout(loadSounds, 600));
 </script>
 <script src="assets/shapes.js"></script>
+<script src="assets/specials.js"></script>
 <script src="assets/extras.js"></script>
 <script src="assets/levels.js"></script>
 <script src="assets/more.js"></script>
+<script src="assets/daily.js"></script>
 <script>track('visit'); boot();</script>
 </body>
 </html>

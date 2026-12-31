@@ -105,3 +105,18 @@ if (require.main === module) {
   for (const r of rows) console.log(String(r.n).padStart(2), r.level.padEnd(19), '|', ['careful', 'average', 'shaky'].map(k => `${pc(r[k].pass)} ${pc(r[k].two)}   ${r[k].stars.toFixed(2)} ${pc(r[k].three)}`).join(' | '), '|', r.circle === null ? '-' : Math.round(r.circle));
   for (const s of summary(rows)) console.log(`${s.skill.padEnd(8)} first try ${pc(s.firstTry)}%  within two ${pc(s.withinTwo)}% (worst level ${pc(s.worstWithinTwo)}%)  stars ${s.stars.toFixed(2)}  three-star ${pc(s.threeStar)}%`);
 }
+
+// Register the same daily shapes and time limits as the browser before simulating gestures.
+module.exports.specials = function specials() {
+  const box = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'assets/specials.js'), 'utf8'), box);
+  const items = box.window.SPECIALS;
+  if (items.length !== 31 || new Set(items.map(x => x.id)).size !== 31) throw Error('Expected 31 distinct daily shapes');
+  for (const item of items) {
+    const key = 'sp:' + item.id;
+    S.define(key, item);
+    S.TIME[key] = Math.max(7, Math.min(10, Math.round(S.target(key).len)));
+  }
+  return items;
+};
+module.exports.S = S;

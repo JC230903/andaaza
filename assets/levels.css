@@ -72,3 +72,62 @@ a.btn.plain{background:linear-gradient(#fffdf6,#ffe9bd);box-shadow:0 5px 0 #b574
 #versus.duel h2{min-width:0;text-align:center}
 @media (max-height:700px){.stage .stars{top:0}}
 @media (max-height:700px){.acts .gift{display:none}}
+
+/* Today's special and the stamp calendar */
+.spcard{display:flex;align-items:center;gap:9px;width:100%;min-height:52px;flex:none;border:3px solid #fff6e4;border-radius:18px;padding:3px 10px 3px 6px;cursor:pointer;text-align:left;font-family:inherit;color:var(--ink);background:linear-gradient(#ffe1ec,#ffc4d8);box-shadow:0 5px 0 #a5325c,0 8px 12px rgba(60,25,6,.25)}
+.spcard:active{transform:translateY(4px);box-shadow:0 1px 0 #a5325c}
+.spcard canvas{flex:none}
+.spcard .txt{flex:1;min-width:0;line-height:1.15}
+.spcard .txt b{display:block;font-size:17px;font-weight:800}
+.spcard .txt span{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spcard i{font-style:normal;font-weight:800;flex:none}
+.spcard .newmark{background:#d8336b;color:#fff;border-radius:99px;font-size:12px;padding:2px 8px;transform:rotate(6deg)}
+.spcard .done{color:var(--leaf);font-size:22px}
+button.link{border:0;background:none;font:700 14px/1.1 "Baloo 2",ui-rounded,system-ui,sans-serif;color:var(--cream);text-shadow:0 1px 3px rgba(60,25,6,.95);text-decoration:underline;text-underline-offset:3px;min-height:40px;min-width:44px;cursor:pointer;padding:0 6px;flex:0 1 auto}
+.links{display:flex;justify-content:center;gap:22px;margin:-6px 0 -4px}
+.spask canvas.who{flex:none}
+.spask .soft{line-height:1.15}
+.sphead{display:flex;align-items:center;justify-content:center;gap:12px}
+.sphead .scoreline b{font-size:clamp(38px,12vw,48px)}
+#specialresult+footer,#calendar+footer{display:none}
+#specialresult #where{margin-bottom:-6px}
+#specialresult .tag{font-size:17px}
+#specialresult .joke{margin-top:-2px;font-size:14px}
+#specialresult .joke b{color:#ffe27a}
+.stage.spboard{min-width:180px}
+#specialresult #versus h2{color:var(--cream);text-shadow:0 2px 0 var(--brown);font-size:19px;margin-top:2px}
+#specialresult #versus .pair{padding:0 8px;margin-top:4px;gap:16px}
+#specialresult #versus .side canvas{max-width:150px;margin:0 auto}
+#specialresult #versus .who{font-size:21px;margin-top:8px}
+.tom{display:flex;align-items:center;gap:10px;text-align:left;padding:5px 10px;line-height:1.15}
+.tom canvas{width:48px;height:48px;flex:none}
+.tom b{display:block;font-size:16px}
+.tom span{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.calbar{display:flex;align-items:center;gap:8px}
+.calbar h2{flex:1;color:var(--cream);text-shadow:0 2px 0 var(--brown)}
+.calbar button.b.chip{flex:0 0 52px;font-size:22px}
+.cal{padding:6px;border:4px solid transparent}
+.cal.rank1{border-color:#c9822c}
+.cal.rank2{border-color:#8ea9c8}
+.cal.rank3{border-color:#f0b416;box-shadow:0 5px 0 #a95a0c,0 0 18px 4px rgba(255,214,90,.55)}
+.cal.rank4{border-color:#d8336b;box-shadow:0 5px 0 #8e1c42,0 0 22px 6px rgba(255,150,190,.65)}
+.week,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.week span{font-size:11px;font-weight:800;color:var(--soft)}
+.day{position:relative;height:50px;min-width:0;border:0;border-radius:10px;background:#f7e6c4;font-family:inherit;color:var(--ink);cursor:pointer;padding:0;overflow:hidden}
+.day em{position:absolute;left:4px;top:1px;font-style:normal;font-size:11px;font-weight:700;color:var(--soft);z-index:1}
+.day canvas{position:absolute;left:50%;top:5px;width:36px;height:36px;margin-left:-18px}
+.day b{position:absolute;right:3px;bottom:0;font-size:11px;font-weight:800;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.day.got{background:#3a3442}
+.day.got em{color:#fff6e4}
+.day.got b{color:#4a2512;background:#fff3c4;border-radius:6px;padding:0 3px;bottom:2px;right:2px;text-shadow:none;line-height:1.2}
+.day.late{background:#8b8494;outline:2px dashed #3a3442;outline-offset:-4px}
+.day.today{box-shadow:0 0 0 3px var(--leaf)}
+.day.off{opacity:.42;cursor:default}
+.badges{display:flex;justify-content:center;gap:6px}
+.badge{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:var(--cream);text-shadow:0 1px 3px rgba(60,25,6,.9)}
+.badge i{font-style:normal;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(74,37,18,.45);border:3px dashed rgba(255,246,228,.6);text-shadow:none}
+.badge.on i{border:3px solid #fff6e4;color:var(--ink);background:linear-gradient(#ffd96a,#f59d16);box-shadow:0 3px 0 #a95a0c}
+.badge.on.b2 i{background:linear-gradient(#eef6ff,#9fbbe0)}
+.badge.on.b4 i{background:linear-gradient(#ff8ab0,#d8336b);color:#fff}
+.soft2{font-size:12px}
+@media (max-height:700px){.day{height:44px}.day canvas{top:4px;width:32px;height:32px;margin-left:-16px}.badge i{width:30px;height:30px;font-size:13px}#calendar .soft2{display:none}#specialresult .joke{font-size:13px}#specialresult+footer{display:none}}
