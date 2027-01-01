@@ -152,7 +152,7 @@ footer a{color:#ffe27a}
 <script src="assets/freehand.js"></script>
 <script>
 'use strict';
-const CONFIG = { upiId: '', analyticsUrl: '' };
+const CONFIG = { upiId: '', analyticsUrl: '', adClient: '', adTest: false };
 
 /* ---------- pure logic: dates, random, scoring ---------- */
 const IST = 19800000, DAY = 86400000, TAU = Math.PI * 2;
@@ -989,7 +989,8 @@ function screen(id, ...kids) {
 }
 let shownDate = null;
 function footer() {
-  const f = el('footer', {}, CONFIG.analyticsUrl ? 'No login. We only count visits and finished games.' : 'No login. Nothing is sent anywhere unless you share it.');
+  const f = el('footer', {}, window.Ads && window.Ads.on ? 'No login. Your drawings stay on this phone. Ads by Google. ' : CONFIG.analyticsUrl ? 'No login. We only count visits and finished games. ' : 'No login. Nothing is sent anywhere unless you share it. ',
+    el('a', { href: 'privacy.html', id: 'privacy' }, 'Privacy'));
   if (CONFIG.upiId) f.append(' ', el('a', { href: 'upi://pay?pa=' + encodeURIComponent(CONFIG.upiId) + '&pn=Andaaza&cu=INR' }, 'Buy us a chai (UPI)'));
   return f;
 }
@@ -1805,6 +1806,7 @@ addEventListener('load', () => setTimeout(loadSounds, 600));
 <script src="assets/shapes.js"></script>
 <script src="assets/specials.js"></script>
 <script src="assets/extras.js"></script>
+<script src="assets/ads.js"></script>
 <script src="assets/levels.js"></script>
 <script src="assets/more.js"></script>
 <script src="assets/daily.js"></script>

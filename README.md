@@ -1,4 +1,4 @@
-# Andaaza (version 4)
+# Andaaza (version 5)
 
 A link opens straight onto one challenge: draw a round pancake (Desi edition: roti) in one stroke, watch it cook, send it to a friend.
 The pancake is level 1 of a 30-level Kitchen Journey (5 kitchens of 6, same one stroke), with stars, a map,
@@ -32,6 +32,10 @@ Desi when the phone's time zone is Asia/Kolkata or Asia/Calcutta, otherwise worl
 - `analyticsUrl`: if filled, sends `visit`/`start`/`finish`/`roti` beacons. Empty = no tracking.
 
 ## Test
+Ads: `assets/ads.js` is off while `CONFIG.adClient` in index.html is empty. Put the approved AdSense publisher id there
+(`ca-pub-...`) to switch it on; `adTest: true` shows Google's fake test ads. `ads.txt` belongs in the root of the
+`jc230903.github.io` site, not in this folder. Never click your own ads.
+
 `node test.js` (needs Playwright with Chromium). `node test.js journey` runs only the levels, book and Rush part;
 `node test.js daily` only the specials, calendar, their links and Back.
 Screenshots go to `shots/`. `node sim.js` prints the difficulty table (simulated thumbs, three skill levels);

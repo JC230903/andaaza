@@ -4,6 +4,7 @@
 window.Journey = (() => {
 const S = window.Shapes, L = S.LEVELS, KIT = S.KITCHENS, PI2 = Math.PI * 2;
 const desi = () => ed() === 'd';
+const breather = (name, then) => window.Ads ? window.Ads.pause(name, then) : then();   // an ad may play here (assets/ads.js)
 const E = () => window.EXTRAS || {};
 const list = k => Array.isArray(E()[k]) ? E()[k] : [];
 
@@ -505,7 +506,7 @@ function showResult(n, r, code, ui, o) {
   const s = shareLevel(n, r, code), p = load();
   const retry = () => play(n, friend_);
   const upNext = nextLevel();
-  const main = pass ? chip(n === 30 && upNext > 30 ? 'See your kitchen' : upNext === n + 1 ? 'Next level' : `Play level ${Math.min(30, upNext)}`, guard(goNext), 'next', '') : chip('Try again', guard(retry), 'retry', '');
+  const main = pass ? chip(n === 30 && upNext > 30 ? 'See your kitchen' : upNext === n + 1 ? 'Next level' : `Play level ${Math.min(30, upNext)}`, guard(n >= 3 && !friend_ ? () => breather('level', goNext) : goNext), 'next', '') : chip('Try again', guard(retry), 'retry', '');
   const row = [pass ? chip('Retry', guard(retry), 'retry') : null, chip(tx('challenge'), () => s.send(), 'share'), chip('Map', guard(leave(map)), 'tomap'), chip('Book', guard(leave(() => window.More.book())), 'tobook')].filter(Boolean);
   const skip = !pass && (p.f[n] || 0) >= 3 && !cleared(n) ? chip('Skip this one for now', guard(() => { load().k[n] = 1; persist(); goNext(); }), 'skip') : null;
   controls.replaceChildren(el('div', { class: 'acts' }, main, el('div', { class: 'chips' }, ...row), skip, s.status, o.news || nextGift(3), s.el));

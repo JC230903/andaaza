@@ -210,7 +210,7 @@ function over(served, shape, strokes, r, theirs, shift) {
     el('div', { class: 'tag' }, theirs !== undefined ? (served > theirs ? 'You win!' : served === theirs ? 'Tie! One more?' : 'To win: ' + (theirs+1)) : record && served ? 'New best!' : `Best: ${p.r}`),
     el('div', { class: 'joke', id: 'verdict' }, r ? `That was not quite a ${WORD[shape][desi() ? 1 : 0]}.` : `The ${WORD[shape][desi() ? 1 : 0]} took too long.`),
     el('div', { style: 'width:min(200px,50vw);margin:0 auto' }, c),
-    J.chip(theirs === undefined ? 'Play again' : 'Rematch', soon(() => theirs === undefined ? start() : start(theirs,shift)), 'again', ''),
+    J.chip(theirs === undefined ? 'Play again' : 'Rematch', soon(() => theirs === undefined ? (window.Ads ? window.Ads.pause('rush', () => start()) : start()) : start(theirs,shift)), 'again', ''),
     el('div', { class: 'chips' }, J.chip(tx('challenge'), () => s.send(), 'share'), J.chip('Map', soon(J.leave(J.map)), 'tomap'), J.chip('Book', soon(() => book()), 'tobook')),
     s.status, el('div', {}, card, s.wa));
   c.style.width = '100%';
